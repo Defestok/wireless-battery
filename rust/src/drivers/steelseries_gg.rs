@@ -71,7 +71,27 @@ fn get(session: &HttpHandle, port: u16, path: &str) -> Option<Value> {
     }
 }
 
-fn read_status() -> Option<(i32, bool)> {
+/// Keyboards GG reports battery for: (GG device id, tray key, product id). The 2024 Apex Pro TKL
+/// Wireless (`1038:1644`) has its own GG device id; asking for the original one returns 404.
+const KEYBOARDS: &[(&str, &str, u16)] = &[
+    ("apex_pro_tkl_wireless", "steelseries:apex-pro-tkl-wireless", 0x1632),
+    ("apex_pro_tkl_wireless_2024", "steelseries:apex-pro-tkl-wireless-2024", 0x1644),
+];
+
+fn read_status() -> Vec<(&'static str, u16, i32, bool)> {
+    let mut found = Vec::new();
+    let Some((session, engine_port, id)) = connect() else { return found };
+    for &(device, key, pid) in KEYBOARDS {
+        let state = get(&session, engine_port, &format!("/v2/device/config/loadout?device={device}&loadoutId={id}"));
+        if let Some((percent, charging)) = state.as_ref().and_then(parse_status) {
+            found.push((key, pid, percent, charging));
+        }
+    }
+    found
+}
+
+/// Opens a loopback session to GG and returns it with the engine port and the active loadout id.
+fn connect() -> Option<(HttpHandle, u16, String)> {
     let path = PathBuf::from(std::env::var_os("ProgramData")?).join("SteelSeries/GG/coreProps.json");
     let mut properties = Vec::new();
     std::fs::File::open(path).ok()?.take((MAX_JSON + 1) as u64).read_to_end(&mut properties).ok()?;
@@ -85,9 +105,8 @@ fn read_status() -> Option<(i32, bool)> {
         session
     };
     let active = get(&session, gg_port, "/v1/loadouts/active")?;
-    let id = active["activeLoadout"]["id"].as_str().filter(|id| valid_id(id))?;
-    let state = get(&session, engine_port, &format!("/v2/device/config/loadout?device=apex_pro_tkl_wireless&loadoutId={id}"))?;
-    parse_status(&state)
+    let id = active["activeLoadout"]["id"].as_str().filter(|id| valid_id(id))?.to_owned();
+    Some((session, engine_port, id))
 }
 
 fn parse_status(state: &Value) -> Option<(i32, bool)> {
@@ -103,16 +122,16 @@ fn parse_status(state: &Value) -> Option<(i32, bool)> {
 }
 
 pub fn poll(ctx: &mut PollContext) {
-    if let Some((percent, charging)) = read_status() {
+    for (key, pid, percent, charging) in read_status() {
         ctx.add(DeviceStatus {
-            key: "steelseries:apex-pro-tkl-wireless".into(),
+            key: key.into(),
             name: "SteelSeries Apex Pro TKL Wireless".into(),
             via: PROVIDER.into(),
             kind: DeviceKind::Keyboard,
             percent,
             charging,
             ..Default::default()
-        }, 0x1038, 0x1632);
+        }, 0x1038, pid);
     }
 }
 
