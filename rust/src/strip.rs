@@ -36,6 +36,22 @@ pub fn cell_width(reading: &DeviceStatus, dpi: i32) -> i32 {
     scaled(66 + if reading.charging { 10 } else { 0 } + extra, dpi)
 }
 
+/// Row height of one device on a vertical (left/right) taskbar: glyph on top, level below.
+pub fn cell_height(dpi: i32) -> i32 {
+    scaled(42, dpi)
+}
+
+/// Size of one device cell along the strip's axis (x on a horizontal taskbar, y on a vertical one).
+pub fn cell_extent(reading: &DeviceStatus, dpi: i32, vertical: bool) -> i32 {
+    if vertical { cell_height(dpi) } else { cell_width(reading, dpi) }
+}
+
+/// Text for a vertical cell: narrow bars cannot fit long `level_text` values, so keep it short.
+fn vertical_label(reading: &DeviceStatus) -> String {
+    let text = label(reading);
+    if text.chars().count() <= 5 { text } else { text.chars().take(4).collect::<String>() + "…" }
+}
+
 /// Status tint for charts / history chips (always the light-glyph palette).
 pub fn color(reading: &DeviceStatus) -> [u8; 3] {
     color_for(reading, false)
@@ -129,7 +145,11 @@ pub fn render(
     readings: &[DeviceStatus],
     drag: Option<&DragPaint>,
     dark_glyphs: bool,
+    vertical: bool,
 ) -> bool {
+    if vertical {
+        return render_vertical(window, size, dpi, readings, dark_glyphs);
+    }
     unsafe {
         let screen = GetDC(None);
         let memory = CreateCompatibleDC(Some(screen));
@@ -217,6 +237,103 @@ pub fn render(
         let _ = DeleteDC(memory);
         ReleaseDC(None, screen);
         result
+    }
+}
+
+/// Vertical taskbar layout: one row per device, stacked top to bottom, each centred across the
+/// bar's width. No drag-reorder here (order is still editable in the flyout).
+fn render_vertical(window: HWND, size: SIZE, dpi: i32, readings: &[DeviceStatus], dark_glyphs: bool) -> bool {
+    unsafe {
+        let screen = GetDC(None);
+        let memory = CreateCompatibleDC(Some(screen));
+        let info = BITMAPINFO {
+            bmiHeader: BITMAPINFOHEADER {
+                biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
+                biWidth: size.cx,
+                biHeight: -size.cy,
+                biPlanes: 1,
+                biBitCount: 32,
+                biCompression: BI_RGB.0,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let mut data: *mut c_void = std::ptr::null_mut();
+        let result = if let Ok(bitmap) = CreateDIBSection(Some(memory), &info, DIB_RGB_COLORS, &mut data, None, 0) {
+            let previous = SelectObject(memory, bitmap.into());
+            let _ = PatBlt(memory, 0, 0, size.cx, size.cy, BLACKNESS);
+            let icon = ui_fonts::icons_quality(-scaled(16, dpi), ANTIALIASED_QUALITY);
+            let text = ui_fonts::ui_quality(-scaled(12, dpi), FW_NORMAL.0 as i32, ANTIALIASED_QUALITY);
+            let previous_font = SelectObject(memory, icon.into());
+            SetBkMode(memory, TRANSPARENT);
+            SetTextColor(memory, COLORREF(0x00ff_ffff));
+
+            let row = cell_height(dpi);
+            let mut bands = Vec::new();
+            for (index, reading) in readings.iter().take(CAPACITY).enumerate() {
+                let top = index as i32 * row;
+                draw_device_vertical(memory, icon, text, reading, top, size.cx, dpi);
+                bands.push(((top + row) as usize, color_for(reading, dark_glyphs)));
+            }
+
+            let _ = GdiFlush();
+            let pixels = slice::from_raw_parts_mut(data.cast::<u32>(), (size.cx * size.cy) as usize);
+            let mut band = 0;
+            for (y, line) in pixels.chunks_exact_mut(size.cx as usize).enumerate() {
+                while band < bands.len() && y >= bands[band].0 { band += 1; }
+                match bands.get(band) {
+                    Some(&(_, tint)) => for pixel in line.iter_mut() {
+                        *pixel = premultiplied((*pixel & 255) as u8, tint);
+                    },
+                    None => line.fill(0x0100_0000),
+                }
+            }
+
+            let blend = BLENDFUNCTION { BlendOp: AC_SRC_OVER as u8, BlendFlags: 0, SourceConstantAlpha: 255, AlphaFormat: AC_SRC_ALPHA as u8 };
+            let origin = POINT::default();
+            let drawn = pixels.iter().any(|pixel| pixel >> 24 > 1);
+            let shown = drawn && UpdateLayeredWindow(window, Some(screen), None, Some(&size), Some(memory), Some(&origin), COLORREF(0), Some(&blend), ULW_ALPHA).is_ok();
+            let _ = SelectObject(memory, previous_font);
+            let _ = DeleteObject(icon.into());
+            let _ = DeleteObject(text.into());
+            let _ = SelectObject(memory, previous);
+            let _ = DeleteObject(bitmap.into());
+            shown
+        } else {
+            false
+        };
+        let _ = DeleteDC(memory);
+        ReleaseDC(None, screen);
+        result
+    }
+}
+
+unsafe fn draw_device_vertical(hdc: HDC, icon: HFONT, text: HFONT, reading: &DeviceStatus, top: i32, width: i32, dpi: i32) {
+    unsafe {
+        let s = |value| scaled(value, dpi);
+        let _ = SelectObject(hdc, icon.into());
+        let mut glyph = [0; 2];
+        let glyph = reading.kind.glyph().encode_utf16(&mut glyph);
+        // Glyph (plus bolt when charging) centred on the first line.
+        let group = if reading.charging { s(16) + s(3) + s(7) } else { s(16) };
+        let glyph_x = (width - group) / 2;
+        let _ = TextOutW(hdc, glyph_x, top + s(4), glyph);
+        if reading.charging {
+            let bolt_x = glyph_x + s(19);
+            let bolt_y = top + s(7);
+            let points = [(3, 0), (0, 5), (3, 5), (1, 10), (7, 4), (4, 4), (6, 0)]
+                .map(|(x, y)| POINT { x: bolt_x + s(x), y: bolt_y + s(y) });
+            let brush = SelectObject(hdc, GetStockObject(WHITE_BRUSH));
+            let pen = SelectObject(hdc, GetStockObject(NULL_PEN));
+            let _ = Polygon(hdc, &points);
+            let _ = SelectObject(hdc, pen);
+            let _ = SelectObject(hdc, brush);
+        }
+        let _ = SelectObject(hdc, text.into());
+        let value: Vec<u16> = vertical_label(reading).encode_utf16().collect();
+        let mut extent = SIZE::default();
+        let _ = GetTextExtentPoint32W(hdc, &value, &mut extent);
+        let _ = TextOutW(hdc, ((width - extent.cx) / 2).max(0), top + s(23), &value);
     }
 }
 

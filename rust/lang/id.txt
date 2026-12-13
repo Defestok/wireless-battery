@@ -297,6 +297,7 @@ PC battery = Baterai PC
 Start with Windows = Mulai bersama Windows
 
 Light mode = Mode terang
+Show offline devices on the taskbar = Tampilkan perangkat offline di taskbar
 Copy device report = Salin laporan perangkat
 Device report copied to clipboard. = Laporan perangkat disalin ke papan klip.
 Could not copy the device report. = Laporan perangkat tidak dapat disalin.

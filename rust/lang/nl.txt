@@ -297,6 +297,7 @@ PC battery = Pc-batterij
 Start with Windows = Starten met Windows
 
 Light mode = Lichte modus
+Show offline devices on the taskbar = Offline apparaten op de taakbalk tonen
 Copy device report = Apparaatrapport kopiëren
 Device report copied to clipboard. = Apparaatrapport gekopieerd naar het klembord.
 Could not copy the device report. = Kon het apparaatrapport niet kopiëren.

@@ -19,6 +19,21 @@ Reply copy-paste text lives in `device-support-replies-pending.md`.
 
 ---
 
+## Scan 2026-12-13 (after 2.2.1)
+
+GitHub open issues #34 #35 #37 #39 #40 + PR #36 read in full. Reddit links (`1y1hpy3` comments `19ttk7oxhfttx`, `19tnhan43uuo5`, `19to215v2ezls`; `1y6gu3i` comment `19t9nhfr4k290`) **not read** — reddit.com blocked for the agent in both browsers; needs a paste.
+
+| Who | Ask | Status |
+|-----|-----|--------|
+| **#35** Faceless0Hero | Strip missing on a **vertical** (left/right) taskbar | **fixed local** — vertical layout (row per device above the tray, flyout opens beside the bar, no drag-reorder there). Not tested on a real vertical taskbar. Reply posted + `in review` |
+| **#37** kingofean-collab | Gray (disconnected/asleep) devices clutter the strip | **fixed local** — Settings → *Show offline devices on the taskbar* (default **on** = unchanged behaviour; turn off to keep gray devices in the flyout only, 22 langs). Reply posted (TR) + `in review` |
+| **#39** Matheuzn | Freewolf F75 `1A2C:8FFF` / cable `1A2C:A073`; frames `AA 55 CC 33 0E 60 03…` / `…0E 51 01…08…` | **need data** — no frame maps to the 100% shown; no reader invented. Reply posted 2026-12-13 (asks: dongle reports below 100% with Freewolf software % beside them, two different levels) + `question` |
+| **#40** maracezz | Endorfy 75% on SONiX dongle `05AC:024F`, only `FFB5:0001` 8/8, no listen frames | **need data** — no `FF60` collection, so the AULA/SONiX path does not apply. Reply posted 2026-12-13 (asks: cable report with ENDORFY software %, then dongle report while typing) + `question` |
+| **#34** GoblinThug | Dark Project HS5 (brand-wide ask) | **need data** — no device report. Reply posted 2026-12-13 (asks: HS5 on/off-charge reports + vendor %; ME5 Pro already supported) + `question` |
+| **PR #36** Avik3-hub | Delux M800 Pro `248A:5B2F` feature 0x0C reader | **merged** 2026-12-13 (`c630cef`) after local build + full test pass; no overlap with M900 Pro `1D57:FA65`. Thank-you posted; ships next release |
+
+---
+
 ## Forum scan 2026-12-01 (evening)
 
 Live pass: GitHub issues #1–#22 with every comment; Reddit r/windowsapps `1y1hpy3` (nested, including collapsed); r/coolgithubprojects `1y6gu3i`; r/CodingTR `1y6gmw0`; Donanım Arşivi `1273709` and the other-app thread `1273232`.
@@ -53,6 +68,7 @@ Live pass: GitHub issues #1–#22 with every comment; Reddit r/windowsapps `1y1h
 ## Process reminders
 
 - Links: read **entire** thread (comments/replies/images/reports), not just OP.
+- **Reddit:** reddit.com is blocked for Claude in every browser/fetch path — don't retry or route around it. The owner saves thread pages (Ctrl+S) into the git-ignored `reddit-inbox/` at the repo root; read those, diff against this backlog, and write paste-ready replies to `docs/reddit-replies-<date>-paste.md`.
 - **Note + fix** both — notes help development; fixes ship the product.
 - No experimental “any byte 1..=100 = battery” parsers.
 - No fake VirusTotal hashes; no release without Defender + real VT.

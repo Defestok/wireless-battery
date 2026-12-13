@@ -297,6 +297,7 @@ PC battery = Batterie du PC
 Start with Windows = Démarrer avec Windows
 
 Light mode = Mode clair
+Show offline devices on the taskbar = Afficher les appareils hors ligne dans la barre des tâches
 Copy device report = Copier le rapport de l’appareil
 Device report copied to clipboard. = Rapport copié dans le presse-papiers.
 Could not copy the device report. = Impossible de copier le rapport.

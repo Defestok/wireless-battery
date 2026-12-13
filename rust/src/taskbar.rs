@@ -102,6 +102,18 @@ thread_local! {
 
 fn window_key(window: HWND) -> isize { window.0 as isize }
 
+/// Taskbar docked on the left or right screen edge (taller than wide).
+fn bar_vertical(bar: HWND) -> bool {
+    let mut rect = RECT::default();
+    unsafe { GetWindowRect(bar, &mut rect) }.is_ok() && rect.bottom - rect.top > rect.right - rect.left
+}
+
+/// Whether the strip window `window` sits on a vertical taskbar.
+fn strip_vertical(window: HWND) -> bool {
+    VIEWS.with(|views| views.borrow().iter().find(|view| view.window == window).map(|view| view.taskbar))
+        .is_some_and(bar_vertical)
+}
+
 #[derive(Clone, Copy)]
 struct View {
     taskbar: HWND,
@@ -157,7 +169,7 @@ impl Tooltips {
         }
     }
 
-    fn refresh(&mut self, owner: HWND, height: i32, dpi: i32, readings: &[DeviceStatus]) {
+    fn refresh(&mut self, owner: HWND, size: SIZE, dpi: i32, readings: &[DeviceStatus], vertical: bool) {
         unsafe {
             SendMessageW(self.window, TTM_POP, None, None);
             for index in 0..self.texts.len() {
@@ -167,7 +179,7 @@ impl Tooltips {
             self.texts.clear();
             let mut left = 0;
             for (index, reading) in readings.iter().enumerate() {
-                let right = left + strip::cell_width(reading, dpi);
+                let right = left + strip::cell_extent(reading, dpi, vertical);
                 let name = &reading.name;
                 let level = strip::label(reading);
                 let state = if reading.charging && (reading.connected || reading.asleep) { tr("Charging") }
@@ -179,7 +191,8 @@ impl Tooltips {
                 if !reading.via.is_empty() { text.push_str(&format!("\r\n{}", tr(&reading.via))); }
                 self.texts.push(wide(&text));
                 let tool = TTTOOLINFOW {
-                    rect: RECT { left, top: 0, right, bottom: height },
+                    rect: if vertical { RECT { left: 0, top: left, right: size.cx, bottom: right } }
+                        else { RECT { left, top: 0, right, bottom: size.cy } },
                     uFlags: TTF_SUBCLASS,
                     lpszText: PWSTR(self.texts.last_mut().unwrap().as_mut_ptr()),
                     ..tool_info(owner, index)
@@ -199,6 +212,8 @@ impl State {
     fn visible(&self) -> Vec<DeviceStatus> {
         let mut visible: Vec<_> = self.readings.iter()
             .filter(|reading| self.preferences.strip_visible(&reading.key))
+            // #37: with "Show offline devices" off, gray (asleep / disconnected) entries stay in the flyout only.
+            .filter(|reading| self.preferences.show_offline || (reading.connected && !reading.asleep))
             .cloned()
             .collect();
         visible.sort_by_key(|reading| self.preferences.order.iter().position(|key| key == &reading.key).unwrap_or(usize::MAX));
@@ -576,10 +591,31 @@ unsafe fn place(view: View, readings: &[DeviceStatus], changed: bool) {
             GetWindowRect(bar, &mut bar_bounds).ok()?;
             let height = bar_bounds.bottom - bar_bounds.top;
             let scale = dpi::effective_for_window(bar);
-            let width: i32 = readings.iter().map(|reading| strip::cell_width(reading, scale)).sum();
-            if !(24..110).contains(&height) { return None }
             let notify = CONTROLLER.get();
             let shown = IsWindowVisible(view.window).as_bool();
+            let thickness = bar_bounds.right - bar_bounds.left;
+            if height > thickness {
+                // Vertical taskbar (left/right edge): stack rows just above the notification area.
+                if !(24..200).contains(&thickness) { return None }
+                let total = strip::cell_height(scale) * readings.len().min(strip::CAPACITY) as i32;
+                let edge = match tray_probe::tray_left(bar, bar_bounds, notify, WM_PLACEMENT) {
+                    tray_probe::TrayEdge::Known(edge) => edge,
+                    tray_probe::TrayEdge::Pending => return None,
+                    // Estimate: clock + a few icons near the bottom end.
+                    tray_probe::TrayEdge::Unknown => bar_bounds.bottom - strip::scaled(220, scale),
+                };
+                let y = edge - total - strip::scaled(4, scale);
+                if y <= bar_bounds.top + height / 3 { return None }
+                return Some((
+                    POINT { x: bar_bounds.left, y },
+                    POINT { x: 0, y: y - bar_bounds.top },
+                    SIZE { cx: thickness, cy: total },
+                    scale,
+                    true,
+                ));
+            }
+            let width: i32 = readings.iter().map(|reading| strip::cell_width(reading, scale)).sum();
+            if !(24..110).contains(&height) { return None }
             if placement.is_left() {
                 let start = tray_probe::left_content_end(bar, bar_bounds, notify, WM_PLACEMENT)?;
                 let gap = strip::scaled(8, scale);
@@ -593,9 +629,10 @@ unsafe fn place(view: View, readings: &[DeviceStatus], changed: bool) {
                 );
                 (room != Some(false)).then_some((
                     POINT { x, y: bar_bounds.top },
-                    x - bar_bounds.left,
+                    POINT { x: x - bar_bounds.left, y: 0 },
                     SIZE { cx: width, cy: height },
                     scale,
+                    false,
                 ))
             } else {
                 let fallback = [w!("TrayNotifyWnd"), w!("ClockButton")].into_iter().find_map(|class| {
@@ -615,13 +652,14 @@ unsafe fn place(view: View, readings: &[DeviceStatus], changed: bool) {
                 );
                 (room != Some(false)).then_some((
                     POINT { x, y: bar_bounds.top },
-                    x - bar_bounds.left,
+                    POINT { x: x - bar_bounds.left, y: 0 },
                     SIZE { cx: width, cy: height },
                     scale,
+                    false,
                 ))
             }
         })();
-        if let Some((position, left, size, dpi)) = anchor {
+        if let Some((position, local, size, dpi, vertical)) = anchor {
             let mut old = RECT::default();
             let same_bounds = GetWindowRect(view.window, &mut old).is_ok()
                 && old.left == position.x && old.top == position.y
@@ -646,7 +684,7 @@ unsafe fn place(view: View, readings: &[DeviceStatus], changed: bool) {
             });
             if changed || contrast_changed || !same_bounds || !IsWindowVisible(view.window).as_bool() {
                 if !same_bounds {
-                    let _ = SetWindowPos(view.window, Some(HWND_TOP), left, 0, size.cx, size.cy, SWP_NOACTIVATE);
+                    let _ = SetWindowPos(view.window, Some(HWND_TOP), local.x, local.y, size.cx, size.cy, SWP_NOACTIVATE);
                 }
                 let drag_paint = DRAG.with(|drag| {
                     let drag = drag.borrow();
@@ -660,11 +698,11 @@ unsafe fn place(view: View, readings: &[DeviceStatus], changed: bool) {
                     })
                 });
                 let dragging = drag_paint.is_some();
-                if strip::render(view.window, size, dpi, readings, drag_paint.as_ref(), dark_glyphs) {
+                if strip::render(view.window, size, dpi, readings, drag_paint.as_ref(), dark_glyphs, vertical) {
                     let _ = ShowWindow(view.window, SW_SHOWNOACTIVATE);
                     TIPS.with(|tips| {
                         if let Some(tips) = tips.borrow_mut().get_mut(&window_key(view.window)) {
-                            if !dragging { tips.refresh(view.window, size.cy, dpi, readings); }
+                            if !dragging { tips.refresh(view.window, size, dpi, readings, vertical); }
                         }
                     });
                     if !dragging && let Some(path) = std::env::var_os("WIRELESS_BATTERY_WIDGET_LOG") {
@@ -693,7 +731,7 @@ fn client_point(lparam: LPARAM) -> POINT {
 
 fn hit_device(window: HWND, x: i32, readings: &[DeviceStatus]) -> Option<usize> {
     let dpi = dpi::effective_for_window(window);
-    if x < 0 { return None }
+    if x < 0 || strip_vertical(window) { return None }
     let mut right = 0;
     readings.iter().position(|reading| {
         right += strip::cell_width(reading, dpi);
@@ -798,6 +836,21 @@ fn open_flyout(anchor_window: HWND) {
             }))
         }).unwrap_or(false)
     });
+    // Vertical taskbar: open beside the bar, toward the screen centre, bottom aligned with the strip.
+    let vertical_side = VIEWS.with(|views| {
+        let views = views.borrow();
+        let view = views.iter().find(|view| view.window == anchor_window)?;
+        if !bar_vertical(view.taskbar) { return None }
+        let monitor = unsafe { MonitorFromWindow(view.taskbar, MONITOR_DEFAULTTONEAREST) };
+        let mut info = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
+        if !unsafe { GetMonitorInfoW(monitor, &mut info) }.as_bool() { return None }
+        Some(rect.left - info.rcMonitor.left < info.rcMonitor.right - rect.right)
+    });
+    if let Some(bar_on_left) = vertical_side {
+        let x = if bar_on_left { rect.right + strip::scaled(48, dpi::effective_for_window(anchor_window)) } else { rect.left };
+        open_flyout_at_with_side(POINT { x, y: rect.bottom }, Some(bar_on_left));
+        return;
+    }
     // Left strip → menus grow right from the strip's left edge; right strip → grow left.
     let anchor = if open_right {
         POINT { x: rect.left, y: rect.top }
@@ -830,6 +883,7 @@ fn flyout_settings_state() -> flyout::SettingsState {
             widget: state.preferences.widget,
             startup: state.preferences.startup,
             light: state.preferences.light,
+            show_offline: state.preferences.show_offline,
             language: state.preferences.language.clone(),
             monitors,
             cascade_open_right,
@@ -904,6 +958,7 @@ fn open_flyout_at_with_side(anchor: POINT, cascade_open_right: Option<bool>) {
                 flyout::Action::CheckUpdates => (12, 0),
                 flyout::Action::Exit => (13, 0),
                 flyout::Action::ToggleLight => (14, 0),
+                flyout::Action::ToggleOffline => (16, 0),
                 flyout::Action::SetLanguage { index } => (15, index as isize),
             };
             unsafe {
@@ -968,6 +1023,16 @@ fn handle_flyout_action(window: HWND, code: usize, extra: isize) {
             });
             flyout::on_theme_changed();
             chart::repaint_if_open();
+            refresh_flyout();
+        }
+        16 => {
+            STATE.with(|state| {
+                let mut state = state.borrow_mut();
+                let state = state.as_mut().unwrap();
+                state.preferences.show_offline = !state.preferences.show_offline;
+                if !state.demo { state.preferences.save(); }
+            });
+            repaint_taskbars();
             refresh_flyout();
         }
         15 => {

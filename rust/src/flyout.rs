@@ -97,6 +97,8 @@ pub enum Action {
     CycleLowBattery,
     ToggleStartup,
     ToggleLight,
+    /// Settings → show asleep / disconnected devices on the taskbar strip.
+    ToggleOffline,
     ToggleWidget,
     /// Per-monitor strip placement (Left / Right / Off).
     SetMonitorPlacement { index: u16, place: DisplayPlacement },
@@ -128,6 +130,7 @@ pub struct SettingsState {
     pub widget: bool,
     pub startup: bool,
     pub light: bool,
+    pub show_offline: bool,
     /// Saved language choice: `"auto"` or a language code.
     pub language: String,
     pub monitors: Vec<MonitorChoice>,
@@ -209,6 +212,7 @@ enum SettingsItem {
     ToggleWidget,
     ToggleStartup,
     ToggleLight,
+    ToggleOffline,
     ShowLanguage,
     CycleLowBattery,
     CopyDeviceReport,
@@ -2131,6 +2135,7 @@ fn paint_settings(window: HWND) {
             (SettingsItem::ToggleWidget, tr("Show on the taskbar"), settings.widget, false, true, true, false),
             (SettingsItem::ToggleStartup, tr("Start with Windows"), settings.startup, false, true, true, false),
             (SettingsItem::ToggleLight, tr("Light mode"), settings.light, false, true, true, false),
+            (SettingsItem::ToggleOffline, tr("Show offline devices on the taskbar"), settings.show_offline, false, true, true, false),
             (SettingsItem::CycleLowBattery, low_label, false, false, false, true, true),
             (SettingsItem::CopyDeviceReport, tr("Copy device report"), false, false, false, !settings.busy, false),
             (SettingsItem::ShowLanguage, tr("Language"), false, true, false, true, false),
@@ -2273,6 +2278,7 @@ fn apply_settings_item(item: SettingsItem) {
         SettingsItem::ToggleWidget => emit(Action::ToggleWidget),
         SettingsItem::ToggleStartup => emit(Action::ToggleStartup),
         SettingsItem::ToggleLight => emit(Action::ToggleLight),
+        SettingsItem::ToggleOffline => emit(Action::ToggleOffline),
         SettingsItem::CycleLowBattery => emit(Action::CycleLowBattery),
         SettingsItem::CopyDeviceReport if !busy => {
             emit(Action::CopyDeviceReport);
@@ -3105,6 +3111,7 @@ unsafe extern "system" fn flyout_proc(window: HWND, message: u32, wparam: WPARAM
                                     | Action::CycleLowBattery
                                     | Action::ToggleStartup
                                     | Action::ToggleLight
+                                    | Action::ToggleOffline
                                     | Action::ToggleWidget
                                     | Action::SetMonitorPlacement { .. }
                                     | Action::SetLanguage { .. }

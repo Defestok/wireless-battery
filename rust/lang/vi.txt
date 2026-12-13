@@ -297,6 +297,7 @@ PC battery = Pin máy tính
 Start with Windows = Khởi động cùng Windows
 
 Light mode = Chế độ sáng
+Show offline devices on the taskbar = Hiển thị thiết bị ngoại tuyến trên thanh tác vụ
 Copy device report = Sao chép báo cáo thiết bị
 Device report copied to clipboard. = Đã sao chép báo cáo vào bảng tạm.
 Could not copy the device report. = Không thể sao chép báo cáo thiết bị.

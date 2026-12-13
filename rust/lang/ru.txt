@@ -297,6 +297,7 @@ PC battery = Батарея компьютера
 Start with Windows = Запускать вместе с Windows
 
 Light mode = Светлая тема
+Show offline devices on the taskbar = Показывать отключённые устройства на панели задач
 Copy device report = Копировать отчёт об устройстве
 Device report copied to clipboard. = Отчёт скопирован в буфер обмена.
 Could not copy the device report. = Не удалось скопировать отчёт.

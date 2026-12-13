@@ -57,6 +57,9 @@ pub struct Preferences {
     pub startup: bool,
     /// Light UI theme (flyout / chart / toasts). Default dark.
     pub light: bool,
+    /// Keep asleep / disconnected (gray) devices on the taskbar strip. Default on (unchanged
+    /// behaviour); turning it off leaves them in the flyout only (#37).
+    pub show_offline: bool,
     /// `"auto"` follows Windows. Any other value is a language code (`en`, `pl`, …).
     pub language: String,
     /// When `placements` is `None`, every connected display uses this (legacy “all monitors”).
@@ -104,6 +107,7 @@ impl Preferences {
             low_battery: if LOW_BATTERY_CHOICES.contains(&low) { low } else { 15 },
             startup,
             light,
+            show_offline: json["show_offline"].as_bool().unwrap_or(true),
             language,
             default_placement,
             placements,
@@ -139,6 +143,7 @@ impl Preferences {
             "low_battery": self.low_battery,
             "startup": self.startup,
             "light": self.light,
+            "show_offline": self.show_offline,
             "language": self.language,
             "default_side": self.default_placement.as_str(),
             "placements": placements_json,

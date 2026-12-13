@@ -297,6 +297,7 @@ PC battery = Datorbatteri
 Start with Windows = Starta med Windows
 
 Light mode = Ljust läge
+Show offline devices on the taskbar = Visa frånkopplade enheter i aktivitetsfältet
 Copy device report = Kopiera enhetsrapport
 Device report copied to clipboard. = Enhetsrapporten kopierades till urklipp.
 Could not copy the device report. = Det gick inte att kopiera enhetsrapporten.

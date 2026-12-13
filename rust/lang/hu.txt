@@ -297,6 +297,7 @@ PC battery = Számítógép akkumulátora
 Start with Windows = Indítás a Windowsszal
 
 Light mode = Világos mód
+Show offline devices on the taskbar = Offline eszközök megjelenítése a tálcán
 Copy device report = Eszközjelentés másolása
 Device report copied to clipboard. = Az eszközjelentés a vágólapra került.
 Could not copy the device report. = Az eszközjelentés nem másolható.

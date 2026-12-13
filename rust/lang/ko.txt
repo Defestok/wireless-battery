@@ -297,6 +297,7 @@ PC battery = PC 배터리
 Start with Windows = Windows 시작 시 실행
 
 Light mode = 라이트 모드
+Show offline devices on the taskbar = 오프라인 장치를 작업 표시줄에 표시
 Copy device report = 기기 보고서 복사
 Device report copied to clipboard. = 기기 보고서를 클립보드에 복사했습니다.
 Could not copy the device report. = 기기 보고서를 복사할 수 없습니다.
