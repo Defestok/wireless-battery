@@ -264,7 +264,7 @@ fn dominant_byte(group: &[CapturedFrame], offset: usize) -> Option<(i32, f64, us
     }
     let total: u32 = values.values().sum();
     if total == 0 { return None; }
-    let (byte, count) = values.iter().max_by_key(|(_, &n)| n)?;
+    let (byte, count) = values.iter().max_by_key(|&(_, &n)| n)?;
     Some((i32::from(*byte), f64::from(*count) / f64::from(total), values.len()))
 }
 
