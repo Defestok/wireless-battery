@@ -303,6 +303,17 @@ fn kind_from_type(t: u8) -> DeviceKind {
     }
 }
 
+/// BATTERY_VOLTAGE (0x1001): (millivolts, charging bit), when the device has it.
+fn read_voltage(h: &Hidpp, idx: u8) -> Option<(i32, bool)> {
+    let f = h.feature_index(idx, 0x1001);
+    if f == 0 {
+        return None;
+    }
+    let p = h.call(idx, f, 0, &[]).filter(|p| p.len() >= 3)?;
+    let millivolts = ((p[0] as i32) << 8) | p[1] as i32;
+    (millivolts > 0).then_some((millivolts, p[2] & 0x80 != 0))
+}
+
 /// Fills battery fields from whichever battery feature the device has. Returns false if none.
 fn read_battery20(h: &Hidpp, idx: u8, pid: u16, s: &mut DeviceStatus) -> bool {
     let f = h.feature_index(idx, 0x1004); // UNIFIED_BATTERY: get_status (fn 1)
@@ -327,6 +338,9 @@ fn read_battery20(h: &Hidpp, idx: u8, pid: u16, s: &mut DeviceStatus) -> bool {
         }
         s.charging = matches!(st, 1..=3);
         s.full = st == 3;
+        if s.millivolts == 0 {
+            s.millivolts = read_voltage(h, idx).map(|(mv, _)| mv).unwrap_or(0);
+        }
         return true;
     }
     let f = h.feature_index(idx, 0x1000); // BATTERY_STATUS
@@ -340,17 +354,15 @@ fn read_battery20(h: &Hidpp, idx: u8, pid: u16, s: &mut DeviceStatus) -> bool {
         if s.percent == 0 && st == 3 {
             s.percent = 100;
         }
+        if s.millivolts == 0 {
+            s.millivolts = read_voltage(h, idx).map(|(mv, _)| mv).unwrap_or(0);
+        }
         return true;
     }
-    let f = h.feature_index(idx, 0x1001); // BATTERY_VOLTAGE
-    if f != 0
-        && let Some(p) = h.call(idx, f, 0, &[]).filter(|p| p.len() >= 3)
-    {
-        s.millivolts = ((p[0] as i32) << 8) | p[1] as i32;
-        s.charging = p[2] & 0x80 != 0;
-        if s.millivolts != 0 {
-            s.percent = li_ion_percent(s.millivolts);
-        }
+    if let Some((millivolts, charging)) = read_voltage(h, idx) {
+        s.millivolts = millivolts;
+        s.charging = charging;
+        s.percent = li_ion_percent(millivolts);
         return true;
     }
     let f = h.feature_index(idx, 0x1F20); // ADC_MEASUREMENT (headsets)
