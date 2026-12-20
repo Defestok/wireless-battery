@@ -29,6 +29,13 @@ jobs:
         with:
           targets: x86_64-pc-windows-msvc
 
+      - name: Run tests
+        shell: powershell
+        run: |
+          Set-Location rust
+          cargo test --locked
+          if ($LASTEXITCODE -ne 0) { throw 'cargo test failed.' }
+
       - name: Build Wireless Battery and installer
         shell: powershell
         run: |

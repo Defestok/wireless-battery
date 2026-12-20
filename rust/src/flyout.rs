@@ -3234,14 +3234,26 @@ fn destroy_setup_host(host: Option<HWND>) {
     }
 }
 
-/// Guided setup: intro → unplug → plug → listen → exact percent 1–100 → save profile.
+fn learn_evidence_line(code: &str) -> String {
+    match code {
+        "matched_both_captures" => tr("Matched your entered % in both captures"),
+        "moved_with_level" => tr("Moved in the same direction as the battery level"),
+        "stable_in_captures" => tr("Stayed stable while you used the device"),
+        "scaled_mapping" => tr("Uses a scaled (not plain %) mapping"),
+        "same_percent_low_evidence" => tr("Both captures had the same %, so this needs watching over time"),
+        _ => String::new(),
+    }
+}
+
+/// Guided setup: intro → unplug → plug → capture not charging (exact %) →
+/// capture charging (exact %) → score candidates across both → live confirm → save.
 pub fn run_setup_wizard(_owner: HWND) -> Option<String> {
     // Close the flyout first so it doesn't steal focus from the guided dialogs.
     close();
     let host = setup_message_host();
     let owner = host.unwrap_or_default();
     let result = (|| {
-        if !setup_ask_ok(owner, &tr("This guided setup finds a battery report for an unsupported device.\n\nMake sure the device is connected now.\n\nClick OK to continue.")) {
+        if !setup_ask_ok(owner, &tr("This guided setup learns the battery report of an unsupported device.\n\nMake sure the device is connected now.\n\nClick OK to continue.")) {
             return None;
         }
         if !setup_ask_ok(owner, &tr("Unplug the device (or remove the dongle).\n\nWhen it is unplugged, click OK.")) {
@@ -3250,25 +3262,76 @@ pub fn run_setup_wizard(_owner: HWND) -> Option<String> {
         if !setup_ask_ok(owner, &tr("Plug the device or dongle back in.\n\nWhen it is connected, click OK.")) {
             return None;
         }
-
-        let frames = capture_with_progress(owner);
-        if frames.is_empty() {
-            setup_info(owner, &tr("No device signal was found.\nTry again with the device powered and the dongle plugged in."));
+        if !setup_ask_ok(owner, &tr("Make sure the device is NOT charging (unplug its USB cable, keep the dongle in).\n\nClick OK, then we will listen for a few seconds.")) {
             return None;
         }
 
-        // Pick the strongest candidate quietly — never show raw HID/hex to the user.
-        let pick = frames.first()?.clone();
-        let percent = prompt_percent(owner)?;
-        let suggestions = setup::suggest_offsets(&pick, percent);
-        let (offset, scale) = suggestions.first().copied().unwrap_or((pick.bytes.len().saturating_sub(1).min(6), 1.0));
-        let name = format!("{:04X}:{:04X}", pick.vid, pick.pid);
-        let profile = setup::profile_from_frame(&pick, &name, offset, scale);
-        if setup::upsert_profile(profile.clone()) {
-            Some(format!("{} · {}%", tr("Device added"), percent))
-        } else {
-            None
+        let frames_a = capture_with_progress(owner);
+        if frames_a.is_empty() {
+            setup_info(owner, &tr("No device signal was found.\nTry again with the device powered and the dongle plugged in."));
+            return None;
         }
+        let percent_a = prompt_percent(owner)?;
+        let capture_a = setup::LearnCapture { frames: frames_a, percent: percent_a, charging: false };
+
+        if !setup_ask_ok(owner, &tr("Now plug in the device's USB charging cable.\n\nWhen the device shows it is charging, click OK.")) {
+            return None;
+        }
+        let frames_b = capture_with_progress(owner);
+        if frames_b.is_empty() {
+            setup_info(owner, &tr("No device signal was found while charging.\nTry again with the charging cable plugged in."));
+            return None;
+        }
+        let percent_b = prompt_percent(owner)?;
+        let capture_b = setup::LearnCapture { frames: frames_b, percent: percent_b, charging: true };
+
+        // Score quietly across both captures — never show raw HID/hex to the user.
+        let candidates = setup::score_candidates(&capture_a, &capture_b);
+        let Some(best) = candidates.first().cloned() else {
+            setup_info(owner, &tr("No battery byte matched both captures.\nTry again and enter the exact % your device or its app shows in each step."));
+            return None;
+        };
+        let name = format!("{:04X}:{:04X}", best.frame.vid, best.frame.pid);
+        let profile = setup::learn_profile(&best, &name);
+        let live = setup::probe_profile(&profile, 3);
+        let live_text = if live.is_empty() {
+            tr("no live read")
+        } else {
+            live.iter().map(|p| format!("{p}%")).collect::<Vec<_>>().join(", ")
+        };
+
+        let mut message = trf(
+            "Learned a likely battery report.\nPredicted: {a}% (not charging), {b}% (charging).\nYour device showed: {pa}% / {pb}%.\nConfidence: {score}%\nLive reads now: {live}",
+            &[
+                ("a", &best.predicted_a.to_string()),
+                ("b", &best.predicted_b.to_string()),
+                ("pa", &percent_a.to_string()),
+                ("pb", &percent_b.to_string()),
+                ("score", &best.score.to_string()),
+                ("live", &live_text),
+            ],
+        );
+        for code in &best.evidence {
+            let line = learn_evidence_line(code);
+            if !line.is_empty() {
+                message.push_str(&format!("\n- {line}"));
+            }
+        }
+        message.push_str(&format!("\n\n{}", tr("Save this device?")));
+        if !setup_ask_ok(owner, &message) {
+            return None;
+        }
+        if !setup::upsert_profile(profile.clone()) {
+            return None;
+        }
+
+        if setup_ask_ok(owner, &tr("Copy a learn report for GitHub?\nIt contains both captures and the candidate scores, but no device paths, serial numbers or Bluetooth names.")) {
+            let report = setup::learn_report(&capture_a, &capture_b, &candidates, &profile);
+            if crate::support::copy_to_clipboard(owner, &report) {
+                setup_info(owner, &tr("Learn report copied to clipboard.\nPaste it into the GitHub issue with Ctrl+V."));
+            }
+        }
+        Some(format!("{} · {}%", tr("Device added"), percent_b))
     })();
     destroy_setup_host(host);
     result

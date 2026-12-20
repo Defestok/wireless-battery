@@ -24,7 +24,12 @@ pub fn pc_battery() -> Option<DeviceStatus> {
 pub fn device_report(readings: Vec<DeviceStatus>) -> String {
     let mut report = format!("Wireless Battery {}\r\n\r\nDetected:\r\n", env!("CARGO_PKG_VERSION"));
     for reading in readings.iter().filter(|reading| reading.connected && !reading.asleep) {
-        let _ = writeln!(report, "{} | {} | {}", reading.name, reading.status_text(), reading.via);
+        let voltage = if reading.millivolts > 0 {
+            format!(" | {}mV", reading.millivolts)
+        } else {
+            String::new()
+        };
+        let _ = writeln!(report, "{} | {} | {}{}", reading.name, reading.status_text(), reading.via, voltage);
     }
     report.push_str("\r\nHID (VID:PID page:usage sizes product):\r\n");
     let collections = hid::enum_hid();

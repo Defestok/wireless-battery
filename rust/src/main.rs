@@ -38,7 +38,12 @@ fn main() {
     wireless_battery::device::set_setup_poll(setup::poll);
     if mode.as_deref() == Some("--scan") {
         for reading in compatible::poll() {
-            println!("{}\t{}\t{}", reading.name, reading.status_text(), reading.via);
+            let voltage = if reading.millivolts > 0 {
+                format!("{}mV", reading.millivolts)
+            } else {
+                "mV=n/a".to_string()
+            };
+            println!("{}\t{}\t{}\t{}", reading.name, reading.status_text(), reading.via, voltage);
         }
     } else {
         taskbar::run(mode.as_deref() == Some("--demo"), mode.as_deref() == Some("--exit"), mode.as_deref() == Some("--updated"));

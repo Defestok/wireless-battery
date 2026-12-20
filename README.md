@@ -41,7 +41,7 @@ Wireless Battery is a small tray app: it reads the battery level of your wireles
 
 ![Battery history chart with Day / Week / Month](docs/history.png)
 
-**Add or fix a device.** **Add wireless device** runs a short guided setup for unsupported hardware. **Copy device report** (while charging and not charging) helps us add new models. Hide a device with the eye anytime — preferences stay on your PC.
+**Add or fix a device.** **Add wireless device** runs a guided learn setup for unsupported hardware: it listens once while not charging and once while charging, scores every candidate byte against the exact % you enter in both steps, confirms with live reads, and only then saves a local profile (with its confidence and charging byte). It can also copy a sanitized learn report (both captures, candidate scores, and a driver stub for maintainer review — no device paths, serials, or Bluetooth names) to paste into a GitHub issue. **Copy device report** (while charging and not charging) helps us add new models. Hide a device with the eye anytime — preferences stay on your PC.
 
 Setup needs no administrator rights (Start menu + uninstaller). Portable: extract the ZIP and run `WirelessBattery.exe`. Updating closes any running copy automatically.
 
