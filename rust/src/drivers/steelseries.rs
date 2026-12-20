@@ -22,6 +22,7 @@ fn identity_pid(pid: u16) -> u16 {
         0x1854 => 0x1852, // Aerox 5 Wireless cable
         0x185E => 0x185C, // Aerox 5 Destiny 2 cable
         0x185A => 0x1858, // Aerox 9 Wireless cable
+        0x1876 => 0x1874, // Aerox 9 Wireless WOW Edition cable
         0x1842 => 0x1840, // Prime Wireless cable
         0x1726 => 0x172B, // Rival 650 cable / receiver
         _ => pid,
@@ -248,6 +249,8 @@ const AEROX: &[AeroxModel] = &[
     AeroxModel { pid: 0x185E, receiver_pid: 0x185C, name: "SteelSeries Aerox 5 Wireless Destiny 2 Lightfall Edition", wired: true, percent: false },
     AeroxModel { pid: 0x1858, receiver_pid: 0x1858, name: "SteelSeries Aerox 9 Wireless", wired: false, percent: false },
     AeroxModel { pid: 0x185A, receiver_pid: 0x1858, name: "SteelSeries Aerox 9 Wireless", wired: true, percent: false },
+    AeroxModel { pid: 0x1874, receiver_pid: 0x1874, name: "SteelSeries Aerox 9 Wireless WOW Edition", wired: false, percent: false },
+    AeroxModel { pid: 0x1876, receiver_pid: 0x1874, name: "SteelSeries Aerox 9 Wireless WOW Edition", wired: true, percent: false },
     AeroxModel { pid: 0x1840, receiver_pid: 0x1840, name: "SteelSeries Prime Wireless", wired: false, percent: false },
     AeroxModel { pid: 0x1842, receiver_pid: 0x1840, name: "SteelSeries Prime Wireless", wired: true, percent: false },
     AeroxModel { pid: 0x1860, receiver_pid: 0x1860, name: "SteelSeries Aerox 5 Wireless Diablo IV Edition", wired: false, percent: false },

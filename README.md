@@ -99,8 +99,9 @@ These models have built-in support in Wireless Battery.
 - **Sony** DualShock 4
 - **Sony** DualSense
 - **Sony** DualSense Edge
-- **SteelSeries** Apex Pro TKL Wireless
+- **SteelSeries** Apex Pro TKL Wireless (original and 2024 models, via SteelSeries GG)
 - **SteelSeries** Aerox 5 Wireless
+- **SteelSeries** Aerox 9 Wireless (incl. WOW Edition)
 - **SteelSeries** Arctis Nova 4
 - **IPI** PIAO / Float 88
 - **VXE** R1 / NordicMouse
