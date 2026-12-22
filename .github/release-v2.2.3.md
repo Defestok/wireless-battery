@@ -12,11 +12,11 @@
 
 ## Verification
 
-- Microsoft Defender: DEFENDER_RESULT
-- **Wireless Battery - Setup:** [VirusTotal report](https://www.virustotal.com/gui/file/SETUP_SHA) — SETUP_VT
-- **Wireless Battery - Portable:** [VirusTotal report](https://www.virustotal.com/gui/file/PORTABLE_SHA) — PORTABLE_VT
+- Microsoft Defender: custom file scan (ScanType 3) after SignatureUpdate — **no threats found** in the final Setup, app or portable ZIP.
+- **Wireless Battery - Setup:** [VirusTotal report](https://www.virustotal.com/gui/file/76bc95f2d16bef0afaa44783bf4bdc4c31412fda6d2115d08b41fa7028bba8e7) — analysis still queued when this was published; see the link for the current result
+- **Wireless Battery - Portable:** [VirusTotal report](https://www.virustotal.com/gui/file/2bcd418593ad84d63d2cb20224473b8b52f326329ffc18bfb734e099d9134e9b) — 2/69, Microsoft clean
 - **SHA-256 (from `SHA256.txt`):**
-  - Setup `WirelessBattery-Setup.exe`: `SETUP_SHA`
-  - Portable `WirelessBattery.exe`: `PORTABLE_SHA`
+  - Setup `WirelessBattery-Setup.exe`: `76bc95f2d16bef0afaa44783bf4bdc4c31412fda6d2115d08b41fa7028bba8e7`
+  - Portable `WirelessBattery.exe`: `2bcd418593ad84d63d2cb20224473b8b52f326329ffc18bfb734e099d9134e9b`
 
 The installer is not code-signed, so SmartScreen may show an unknown-publisher warning.

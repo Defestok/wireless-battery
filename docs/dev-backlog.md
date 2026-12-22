@@ -19,6 +19,13 @@ Reply copy-paste text lives in `device-support-replies-pending.md`.
 
 ---
 
+## 2.2.3 release candidate 2026-12-22
+
+- Built by CI run 51135253551 on `718c41e`. Setup `76bc95f2…`, app `2bcd4185…`. Defender clean in CI. VirusTotal: app 2/69, Microsoft clean; Setup still queued.
+- Owner decision 2026-12-22: Microsoft Defender clean is enough to publish; the VirusTotal result does not block.
+- Cloud sessions cannot create GitHub releases (HTTP 403), so the owner publishes with these exact files. Tag `v2.2.3` belongs on `718c41e`.
+- The Microsoft `!ml` label on the 13 December CI files (`66aa139e…`, `41cb9737…`) was gone by 14-16 December without a submission for those files.
+
 ## Issue pass 2026-12-22
 
 - **#42** (widget vanishes on the second monitor while a game has focus): two causes hardened, **not reproduced or confirmed on the reporter's PC**. (1) `tray_probe` dropped the known tray position when a UI Automation check found nothing; a secondary taskbar has no fallback window, so the strip was hidden. The last position is now kept. (2) The strip is raised again when a taskbar sibling covers it. If it still happens, ask for a `WIRELESS_BATTERY_WIDGET_LOG` file.
