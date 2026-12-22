@@ -51,7 +51,7 @@ Setup needs no administrator rights (Start menu + uninstaller). Portable: extrac
 - Drag a device row in the flyout to reorder; the taskbar strip order matches.
 - Pencil renames a device; eye shows or hides it. Choices are saved locally.
 - If your device does not show up, use **Add wireless device** or **Copy device report** under Settings. Paste the report with Ctrl+V. No browser page is opened. The report contains no device paths, serial numbers or Bluetooth device names. For a headset, one report while charging and one while not charging helps the most.
-- The app checks GitHub for the latest version 30 seconds after starting and every 6 hours after that. When a new version is out, it shows one notification. **Check for updates** opens the official download page on GitHub in your browser. Info such as “already up to date” appears as a toast.
+- The app checks GitHub for the latest version 30 seconds after starting and every 6 hours after that. When a new version is out, it shows one notification. **Check for updates** can install the official build after a SHA-256 check. Info such as “already up to date” appears as a toast.
 - **Start with Windows** manages the startup entry for your user account (defaults to On for new installs).
 - To quit, open the flyout → **Settings** → **Exit** (removes the tray icon and strips; no Task Manager needed).
 - The app includes English plus 21 localization packs and follows the Windows display language automatically.
@@ -126,8 +126,8 @@ Each report takes about 10 seconds. It contains only device IDs and the data you
 ## Local data and privacy
 
 Battery readings, settings and error/layout logs are written to `%LOCALAPPDATA%\Wireless Battery`. Settings next to an older portable copy are moved there automatically on first run. The shared ZIP and the installer contain no personal settings or device reports.
-Depending on your menu choice, the app can add or remove a Windows startup entry for the current user only. It uploads no data, never downloads or runs an installer by itself, and never changes device settings or firmware.
-It uses GitHub's public API (api.github.com) to check this project's latest version. When you choose to download an update, it only opens this repository's release page in your browser. No device, battery or personal information is sent.
+Depending on your menu choice, the app can add or remove a Windows startup entry for the current user only. It uploads no data, downloads and installs an update only when you click the update action, and never changes device settings or firmware.
+It uses GitHub's public API (api.github.com) to check this project's latest version. When you request an update, it also downloads the installer and checksums from this repository's release assets. No device, battery or personal information is sent.
 Only local devices, the G HUB WebSocket at 127.0.0.1:9010 and the 127.0.0.1 GG HTTPS services listed in `coreProps.json` are read. Remote servers, proxies or redirects are not accepted for the GG address; GG's local self-signed certificate is allowed for that request only.
 The EXE is built locally and is not digitally signed, so no antivirus can be guaranteed to stay silent. If Windows SmartScreen warns you, choose "More info → Run anyway".
 

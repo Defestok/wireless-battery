@@ -26,10 +26,10 @@ Reply copy-paste text lives in `device-support-replies-pending.md`.
 - **#44** (`342D:E410/E411`), **#45** (`4C4A:4155`), **#46** (Attack Shark L80 Pro): no battery data in the issues, no reader.
 - `main` is now past `b5da332` (#41 and #43 merged), and this fix comes on top. The files submitted to Microsoft are the older `b5da332` build and contain none of these.
 
-## Antivirus: silent installer removed 2026-12-22
+## Antivirus status 2026-12-22
 
-- The app no longer downloads Setup to `%TEMP%` and runs it with `/VERYSILENT` (the pattern malware downloaders use). The update action opens the release page in the browser. **Unverified** whether this changes the Microsoft ML label: it needs a VirusTotal scan of a build with it.
-- Installed versions up to 2.2.2 still have the old updater, so releases must keep `WirelessBattery-Setup.exe`, `SHA256.txt` and the installer's `/AUTORESTART` handling.
+- The one-click updater was removed as an experiment and **restored** by owner decision: after the user approves, Setup is downloaded, checked against SHA-256 and installed in the background. Same-day VirusTotal results rule it out as the cause of `Wacatac.B!ml`: app **with** the updater `02fa2efc…` 2/70, Microsoft clean; app **without** it `def96781…` 3/70, Microsoft Wacatac; Setup with it `a494f0d0…` 5/70, Microsoft Wacatac. The label varies per file, not with this code.
+- VirusTotal is scanned from cloud sessions through the API (environment `wireless-battery` allows the host; the owner supplies the key, never committed). CI scans with Defender and an EICAR control.
 - **Microsoft closed submission `d06d7569-…`** (reply pasted by the owner 2026-12-22): "Our scanners show no positive detection, and we have no telemetry indicators for the file(s) submitted". This is about the submitted `b5da332` files only. VirusTotal Reanalyze of those two files is still needed before publishing.
 
 ## 2.2.2 release attempt 2026-12-13 — BLOCKED (golden rule)

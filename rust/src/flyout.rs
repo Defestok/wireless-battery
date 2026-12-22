@@ -112,7 +112,7 @@ pub enum Action {
     Reorder(Vec<String>),
     /// Copy the diagnostic device report to the clipboard.
     CopyDeviceReport,
-    /// Manual update check, or open the download page when a newer release is known.
+    /// Manual update check, or install when a release is already queued.
     CheckUpdates,
     Exit,
 }
@@ -136,7 +136,7 @@ pub struct SettingsState {
     pub monitors: Vec<MonitorChoice>,
     /// Open cascades to the right of the parent (strip is on the left of its monitor).
     pub cascade_open_right: bool,
-    /// True when a newer release is known (label → "Download update").
+    /// True when an update is ready to install (label → "Install update").
     pub update_ready: bool,
     /// Background job running — grays Copy / Check updates.
     pub busy: bool,
@@ -2125,7 +2125,7 @@ fn paint_settings(window: HWND) {
         let _ = expanded;
         let low_label = format!("{}: {}%", tr("Low Battery Notification"), view.low_battery);
         let update_label = if settings.update_ready {
-            tr("Download update")
+            tr("Install update")
         } else {
             tr("Check for updates...")
         };

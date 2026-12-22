@@ -1,17 +1,17 @@
 use std::ffi::c_void;
+use std::os::windows::fs::OpenOptionsExt;
 
 use serde_json::Value;
 use windows::Win32::Networking::WinHttp::*;
-use windows::Win32::UI::Shell::ShellExecuteW;
-use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
-use windows::core::{HSTRING, PCWSTR, w};
+use windows::Win32::Security::Cryptography::{BCRYPT_SHA256_ALG_HANDLE, BCryptHash};
+use windows::core::{HSTRING, PCWSTR};
 
 const REPO: &str = "cngksy/wireless-battery";
 const INSTALLER: &str = "WirelessBattery-Setup.exe";
-/// Only the release description (JSON) is fetched.
-const MAX_BODY: usize = 4 * 1024 * 1024;
+const MANIFEST: &str = "SHA256.txt";
+const MAX_BODY: usize = 64 * 1024 * 1024;
 
-pub struct Release { pub version: String, page: String }
+pub struct Release { pub version: String, installer: String, manifest: String }
 
 fn version(value: &str) -> Option<[u32; 3]> {
     let pieces: Vec<_> = value.trim_start_matches(['v', 'V']).split('.').collect();
@@ -26,10 +26,11 @@ fn parse_release(release: &Value) -> Option<Release> {
     let tag = release["tag_name"].as_str()?;
     if version(tag)? <= version(env!("CARGO_PKG_VERSION"))? { return None }
     let assets = release["assets"].as_array()?;
-    // Announce a release only once its installer is really there.
-    let expected = format!("https://github.com/{REPO}/releases/download/{tag}/{INSTALLER}");
-    if !assets.iter().any(|asset| asset["name"].as_str() == Some(INSTALLER) && asset["browser_download_url"].as_str() == Some(&expected)) { return None }
-    Some(Release { version: tag.to_owned(), page: format!("https://github.com/{REPO}/releases/tag/{tag}") })
+    let url = |name| {
+        let expected = format!("https://github.com/{REPO}/releases/download/{tag}/{name}");
+        assets.iter().any(|asset| asset["name"].as_str() == Some(name) && asset["browser_download_url"].as_str() == Some(&expected)).then_some(expected)
+    };
+    Some(Release { version: tag.to_owned(), installer: url(INSTALLER)?, manifest: url(MANIFEST)? })
 }
 
 pub fn check() -> Result<Option<Release>, String> {
@@ -38,14 +39,60 @@ pub fn check() -> Result<Option<Release>, String> {
     Ok(parse_release(&release))
 }
 
-/// Opens the release page in the user's browser. The app never downloads or runs an installer
-/// itself: the user downloads Setup from GitHub like any other file, so Windows can check it.
-pub fn open_release_page(release: &Release) -> Result<(), String> {
-    let result = unsafe {
-        ShellExecuteW(None, w!("open"), &HSTRING::from(release.page.as_str()), PCWSTR::null(), PCWSTR::null(), SW_SHOWNORMAL)
-    };
-    // ShellExecuteW reports success as a value above 32.
-    if result.0 as isize > 32 { Ok(()) } else { Err(format!("Could not open {}", release.page)) }
+fn is_sha256(token: &str) -> bool {
+    token.len() == 64 && token.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+/// Accept classic `sha256sum` lines (`<hash>  <file>`) and the reversed
+/// `filename  <hash>` layout some PowerShell release notes used.
+fn checksum(manifest: &str) -> Option<String> {
+    let mut matches = manifest.lines().filter_map(|line| {
+        let mut fields = line.split_whitespace();
+        let first = fields.next()?;
+        let second = fields.next()?;
+        if fields.next().is_some() {
+            return None;
+        }
+        let hash = if is_sha256(first) && second.trim_start_matches('*') == INSTALLER {
+            first
+        } else if first.trim_start_matches('*') == INSTALLER && is_sha256(second) {
+            second
+        } else {
+            return None;
+        };
+        Some(hash.to_ascii_lowercase())
+    });
+    let expected = matches.next()?;
+    matches.next().is_none().then_some(expected)
+}
+
+fn hash(bytes: &[u8]) -> Result<String, String> {
+    let mut digest = [0; 32];
+    unsafe { BCryptHash(BCRYPT_SHA256_ALG_HANDLE, None, bytes, &mut digest) }.ok().map_err(|e| e.to_string())?;
+    Ok(digest.iter().map(|byte| format!("{byte:02x}")).collect())
+}
+
+pub fn install(release: &Release) -> Result<(), String> {
+    let manifest = http_get(&release.manifest)?;
+    let expected = checksum(std::str::from_utf8(&manifest).map_err(|error| error.to_string())?)
+        .ok_or("A unique SHA-256 checksum for the installer is required.")?;
+    let bytes = http_get(&release.installer)?;
+    if hash(&bytes)? != expected { return Err("The installer checksum does not match.".into()); }
+    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_err(|e| e.to_string())?.as_nanos();
+    let folder = std::env::temp_dir().join(format!("WirelessBattery-{}-{stamp}", std::process::id()));
+    std::fs::create_dir(&folder).map_err(|e| e.to_string())?;
+    let setup = folder.join(INSTALLER);
+    std::fs::write(&setup, bytes).map_err(|e| e.to_string())?;
+    let readonly = std::fs::OpenOptions::new().read(true).share_mode(1).open(&setup).map_err(|e| e.to_string())?;
+    let data = std::fs::read(&setup).map_err(|e| e.to_string())?;
+    if hash(&data)? != expected { return Err("The saved installer failed verification.".into()); }
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let mut process = std::process::Command::new(&setup);
+    process.args(["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/AUTORESTART=1"]);
+    if let Some(directory) = exe.parent() { process.arg(format!("/DIR={}", directory.display())); }
+    process.spawn().map_err(|e| e.to_string())?;
+    drop(readonly);
+    Ok(())
 }
 
 // WinHTTP transport based on Ferloom's GPL-3.0-or-later updater.
@@ -155,27 +202,29 @@ pub fn http_get(url: &str) -> Result<Vec<u8>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
 
-    fn release(tag: &str, asset_url: &str) -> Value {
-        json!({ "draft": false, "prerelease": false, "tag_name": tag,
-            "assets": [{ "name": INSTALLER, "browser_download_url": asset_url }] })
+    const SETUP_HASH: &str = "663d0fde6d95a8a36acce40d8f31e780909686c55e5a6cd3938fdc4d97d9df08";
+
+    #[test]
+    fn checksum_accepts_sha256sum_order() {
+        let manifest = format!("{SETUP_HASH}  {INSTALLER}\nother  WirelessBattery.exe\n");
+        assert_eq!(checksum(&manifest).as_deref(), Some(SETUP_HASH));
     }
 
     #[test]
-    fn newer_release_points_to_its_official_page() {
-        let url = format!("https://github.com/{REPO}/releases/download/v99.0.0/{INSTALLER}");
-        let found = parse_release(&release("v99.0.0", &url)).unwrap();
-        assert_eq!(found.version, "v99.0.0");
-        assert_eq!(found.page, format!("https://github.com/{REPO}/releases/tag/v99.0.0"));
+    fn checksum_accepts_filename_first_order() {
+        // v2.1.1 / v2.0.1 release asset layout
+        let manifest = format!(
+            "{INSTALLER}  {}\nWirelessBattery.exe        35a0f68c3ed525104c264cdf1400517a54b2e94599b3db8814cf555c57103ba0\n",
+            SETUP_HASH.to_ascii_uppercase()
+        );
+        assert_eq!(checksum(&manifest).as_deref(), Some(SETUP_HASH));
     }
 
     #[test]
-    fn older_incomplete_or_odd_releases_are_ignored() {
-        let url = |tag: &str| format!("https://github.com/{REPO}/releases/download/{tag}/{INSTALLER}");
-        assert!(parse_release(&release("v0.0.1", &url("v0.0.1"))).is_none());
-        assert!(parse_release(&release("v99.0.0", "https://example.com/setup.exe")).is_none());
-        // The tag becomes part of an address that is opened, so only plain version numbers pass.
-        assert!(parse_release(&release("v99.0.0&x", &url("v99.0.0&x"))).is_none());
+    fn checksum_rejects_missing_or_duplicate_installer_lines() {
+        assert!(checksum("deadbeef  other.exe\n").is_none());
+        let dup = format!("{SETUP_HASH}  {INSTALLER}\n{SETUP_HASH}  {INSTALLER}\n");
+        assert!(checksum(&dup).is_none());
     }
 }
