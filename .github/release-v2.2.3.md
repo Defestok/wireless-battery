@@ -13,7 +13,7 @@
 ## Verification
 
 - Microsoft Defender: custom file scan (ScanType 3) after SignatureUpdate — **no threats found** in the final Setup, app or portable ZIP.
-- **Wireless Battery - Setup:** [VirusTotal report](https://www.virustotal.com/gui/file/76bc95f2d16bef0afaa44783bf4bdc4c31412fda6d2115d08b41fa7028bba8e7) — analysis still queued when this was published; see the link for the current result
+- **Wireless Battery - Setup:** [VirusTotal report](https://www.virustotal.com/gui/file/76bc95f2d16bef0afaa44783bf4bdc4c31412fda6d2115d08b41fa7028bba8e7) — 4/69 on 2026-12-22, including the machine-learning label `Trojan:Win32/Wacatac.B!ml` from Microsoft’s engine, which we consider a false positive; see the link for the current result
 - **Wireless Battery - Portable:** [VirusTotal report](https://www.virustotal.com/gui/file/2bcd418593ad84d63d2cb20224473b8b52f326329ffc18bfb734e099d9134e9b) — 2/69, Microsoft clean
 - **SHA-256 (from `SHA256.txt`):**
   - Setup `WirelessBattery-Setup.exe`: `76bc95f2d16bef0afaa44783bf4bdc4c31412fda6d2115d08b41fa7028bba8e7`

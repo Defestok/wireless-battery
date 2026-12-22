@@ -21,7 +21,7 @@ Reply copy-paste text lives in `device-support-replies-pending.md`.
 
 ## 2.2.3 release candidate 2026-12-22
 
-- Built by CI run 51135253551 on `718c41e`. Setup `76bc95f2…`, app `2bcd4185…`. Defender clean in CI. VirusTotal: app 2/69, Microsoft clean; Setup still queued.
+- Built by CI run 51135253551 on `718c41e`. Setup `76bc95f2…`, app `2bcd4185…`. Defender clean in CI. VirusTotal: app 2/69, Microsoft clean; Setup 4/69 with Microsoft `Wacatac.B!ml` (2026-12-22 18:27 UTC). Recheck before publishing and update the Setup line in the notes.
 - Owner decision 2026-12-22: Microsoft Defender clean is enough to publish; the VirusTotal result does not block.
 - Cloud sessions cannot create GitHub releases (HTTP 403), so the owner publishes with these exact files. Tag `v2.2.3` belongs on `718c41e`.
 - The Microsoft `!ml` label on the 13 December CI files (`66aa139e…`, `41cb9737…`) was gone by 14-16 December without a submission for those files.
