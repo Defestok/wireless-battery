@@ -33,7 +33,8 @@ function Invoke-Program([string]$Path, [string[]]$Arguments) {
     $process.ExitCode
 }
 function Get-RunValue { (Get-Item $run).GetValue('Wireless Battery') }
-function Get-Running { @(Get-CimInstance Win32_Process -Filter "Name='WirelessBattery.exe'") }
+# Wrap calls in @(): a function hands back no or one process without the array around it.
+function Get-Running { Get-CimInstance Win32_Process -Filter "Name='WirelessBattery.exe'" }
 function Wait-Until([scriptblock]$Condition, [int]$Seconds = 15) {
     $limit = (Get-Date).AddSeconds($Seconds)
     while ((Get-Date) -lt $limit) { if (& $Condition) { return $true }; Start-Sleep -Milliseconds 250 }
@@ -41,9 +42,9 @@ function Wait-Until([scriptblock]$Condition, [int]$Seconds = 15) {
 }
 function Start-App {
     Start-Process -FilePath $exe
-    Check (Wait-Until { (Get-Running).Count -eq 1 }) 'the app runs'
+    Check (Wait-Until { @(Get-Running).Count -eq 1 }) 'the app runs'
     Start-Sleep -Seconds 2
-    (Get-Running)[0].ProcessId
+    @(Get-Running)[0].ProcessId
 }
 function Test-Installed {
     $files = (Get-ChildItem -LiteralPath $dir -Force | Sort-Object Name).Name -join ', '
@@ -54,10 +55,10 @@ function Test-Installed {
     Check (-not ($values.PSObject.Properties.Name -like 'Inno Setup*')) 'no values of the earlier installer remain'
     $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($link)
     Check ($shortcut.TargetPath -eq $exe) 'the Start menu entry opens the app'
-    Check ((Get-ChildItem -LiteralPath $group).Count -eq 1) 'the Start menu folder holds nothing else'
+    Check (@(Get-ChildItem -LiteralPath $group).Count -eq 1) 'the Start menu folder holds nothing else'
 }
 function Test-Removed([string[]]$Kept = @()) {
-    Check ((Get-Running).Count -eq 0) 'the app is closed'
+    Check (@(Get-Running).Count -eq 0) 'the app is closed'
     Check (-not (Test-Path $entry)) 'no entry in Installed apps'
     Check (-not (Test-Path -LiteralPath $group)) 'no Start menu entry'
     Check (-not (Get-RunValue)) 'no start with Windows'
@@ -76,14 +77,14 @@ Write-Host 'First install, silent'
 Check ((Invoke-Program $Setup '/VERYSILENT') -eq 0) 'setup succeeds'
 Test-Installed
 Check ((Get-RunValue) -eq "`"$exe`"") 'starts with Windows'
-Check ((Get-Running).Count -eq 0) 'a silent install does not open the app'
+Check (@(Get-Running).Count -eq 0) 'a silent install does not open the app'
 
 Write-Host 'Update while the app runs'
 $before = Start-App
 Remove-ItemProperty $run 'Wireless Battery' -ErrorAction SilentlyContinue
 Check ((Invoke-Program $Setup $update) -eq 0) 'update succeeds'
-Check (Wait-Until { $now = Get-Running; $now.Count -eq 1 -and $now[0].ProcessId -ne $before }) 'the app was closed and started again'
-Check ((Get-Running)[0].CommandLine -like '*--updated*') 'it knows it was updated'
+Check (Wait-Until { $now = @(Get-Running); $now.Count -eq 1 -and $now[0].ProcessId -ne $before }) 'the app was closed and started again'
+Check (@(Get-Running)[0].CommandLine -like '*--updated*') 'it knows it was updated'
 Test-Installed
 
 Write-Host 'Update that cannot replace the app'
@@ -94,7 +95,7 @@ $lock = [IO.File]::Open($exe, 'Open', 'Read', 'Read')
 try { $code = Invoke-Program $Setup $update } finally { $lock.Dispose() }
 Check ($code -eq 1) 'setup reports the failure'
 Check ((Get-FileHash $exe).Hash -eq $hash -and -not (Test-Path (Join-Path $dir 'WirelessBattery.new'))) 'the previous app is untouched'
-Check (Wait-Until { (Get-Running).Count -eq 1 }) 'the previous app runs again'
+Check (Wait-Until { @(Get-Running).Count -eq 1 }) 'the previous app runs again'
 
 Write-Host 'Uninstall while the app runs, with a file of someone else in the folder'
 Set-Content -LiteralPath (Join-Path $dir 'keep.txt') -Value 'mine'
@@ -111,7 +112,7 @@ Check ((Invoke-Program $old '/VERYSILENT') -eq 0) '2.2.1 installs'
 Check (Test-Path (Join-Path $dir 'unins000.exe')) '2.2.1 brought its own uninstaller'
 $before = Start-App
 Check ((Invoke-Program $Setup $update) -eq 0) 'update succeeds'
-Check (Wait-Until { $now = Get-Running; $now.Count -eq 1 -and $now[0].ProcessId -ne $before }) 'the app was closed and started again'
+Check (Wait-Until { $now = @(Get-Running); $now.Count -eq 1 -and $now[0].ProcessId -ne $before }) 'the app was closed and started again'
 Test-Installed
 Invoke-Uninstall
 Test-Removed
@@ -148,7 +149,7 @@ $null = $window.Handle
 Push-Button $window 'Install' '1-install'
 Push-Button $window 'Close' '2-installed'
 Check ($window.WaitForExit(30000) -and $window.ExitCode -eq 0) 'the guided install succeeds'
-Check (Wait-Until { (Get-Running).Count -eq 1 }) 'the app starts afterwards'
+Check (Wait-Until { @(Get-Running).Count -eq 1 }) 'the app starts afterwards'
 Test-Installed
 $window = Start-Process -FilePath (Join-Path $dir 'Uninstall.exe') -PassThru
 $null = $window.Handle
