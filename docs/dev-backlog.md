@@ -19,7 +19,13 @@ Reply copy-paste text lives in `device-support-replies-pending.md`.
 
 ---
 
-## 2.2.3 release candidate 2026-12-22
+## 2.2.3 with the Rust setup 2026-12-22 (current candidate)
+
+- Inno Setup is gone; `rust/installer` builds the setup and uninstaller (plain RCDATA payload). `scripts/test-setup.ps1` covers silent and guided install, update over a running app, a locked file, update from the published 2.2.1, and uninstall. Not tested: the folder picker, Windows 11, the translated dialogs.
+- Built by CI run 51143750718 on `05f921d`. Setup `5a614111…` **1/70**, app `44ac7077…` **2/69**, Microsoft undetected on both (2026-12-22 19:09 UTC). Defender clean in CI. Passes the hard bar.
+- Not published yet: cloud sessions cannot create releases. Tag `v2.2.3` belongs on `05f921d`.
+
+## 2.2.3 Inno Setup candidate 2026-12-22 (superseded, do not publish)
 
 - Built by CI run 51135253551 on `718c41e`. Setup `76bc95f2…`, app `2bcd4185…`. Defender clean in CI. VirusTotal: app 2/69, Microsoft clean; Setup 4/69 with Microsoft `Wacatac.B!ml` (2026-12-22 18:27 UTC). Recheck before publishing and update the Setup line in the notes.
 - Owner decision 2026-12-22: Microsoft Defender clean is enough to publish; the VirusTotal result does not block.
