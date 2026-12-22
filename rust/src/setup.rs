@@ -61,6 +61,10 @@ pub fn load_profiles() -> Vec<DeviceProfile> {
     let mut bytes = Vec::new();
     if file.take(512 * 1024).read_to_end(&mut bytes).is_err() { return Vec::new() }
     let Ok(rows) = serde_json::from_slice::<Vec<Value>>(&bytes) else { return Vec::new() };
+    profiles_from_rows(rows)
+}
+
+fn profiles_from_rows(rows: Vec<Value>) -> Vec<DeviceProfile> {
     rows.into_iter().filter_map(|row| {
         Some(DeviceProfile {
             key: row["key"].as_str()?.into(),
@@ -84,7 +88,10 @@ pub fn load_profiles() -> Vec<DeviceProfile> {
             confidence: row["confidence"].as_u64().unwrap_or(0) as u8,
             charging_offset: row["charging_offset"].as_u64().map(|v| v as usize),
         })
-    }).collect()
+    })
+    // Earlier versions could learn the report id itself as the level (#44); drop those profiles.
+    .filter(|p| !(p.kind == "input" && p.offset == 0 && p.report_id != 0))
+    .collect()
 }
 
 pub fn save_profiles(profiles: &[DeviceProfile]) -> bool {
@@ -319,6 +326,10 @@ pub fn score_candidates(a: &LearnCapture, b: &LearnCapture) -> Vec<LearnCandidat
         for offset in 0..max_offset {
             let (Some((raw_a, share_a, distinct_a)), Some((raw_b, share_b, distinct_b))) =
                 (dominant_byte(group_a, offset), dominant_byte(group_b, offset)) else { continue; };
+            // The first byte of a numbered report is its id, not data. Scaled, it can "match" any
+            // level (id 4 x 20.25 = 81%), so it is never a candidate (#44).
+            let id = i32::from(representative.report_id);
+            if offset == 0 && id != 0 && raw_a == id && raw_b == id { continue; }
             let Some(scale) = fit_scale(raw_a, a.percent, raw_b, b.percent) else { continue; };
             let predicted_a = (f64::from(raw_a) * scale).round() as i32;
             let predicted_b = (f64::from(raw_b) * scale).round() as i32;
@@ -357,9 +368,6 @@ pub fn score_candidates(a: &LearnCapture, b: &LearnCapture) -> Vec<LearnCandidat
             if (scale - 1.0).abs() >= 0.01 {
                 score += 5;
                 evidence.push("scaled_mapping");
-            }
-            if offset == 0 && representative.kind == "input" && representative.report_id != 0 {
-                score -= 10;
             }
             if is_input_busy(representative.page) { score -= 20; }
             if a.percent == b.percent { score = score.min(60); }
@@ -591,6 +599,27 @@ mod tests {
             vid: 0x1234, pid: 0x5678, page: 0xff00, usage: 1, iface: 0,
             kind: "feature", report_id: 3, bytes, count,
         }
+    }
+
+    #[test]
+    fn report_id_is_never_the_level() {
+        let frame = |bytes: Vec<u8>| CapturedFrame { kind: "input", report_id: 4, bytes, ..learn_frame(vec![], 6) };
+        let a = LearnCapture { frames: vec![frame(vec![4, 0, 0])], percent: 81, charging: false };
+        let b = LearnCapture { frames: vec![frame(vec![4, 0, 0])], percent: 81, charging: true };
+        assert!(score_candidates(&a, &b).is_empty());
+        // A real level next to the id is still found.
+        let a = LearnCapture { frames: vec![frame(vec![4, 81, 0])], percent: 81, charging: false };
+        let b = LearnCapture { frames: vec![frame(vec![4, 84, 0])], percent: 84, charging: true };
+        assert!(score_candidates(&a, &b).iter().all(|c| c.offset == 1));
+        assert!(!score_candidates(&a, &b).is_empty());
+    }
+
+    #[test]
+    fn profiles_reading_the_report_id_are_dropped() {
+        let row = |offset: u64| json!({ "key": "setup:342d:e410:0", "name": "Keyboard", "vid": 0x342D, "pid": 0xE410,
+            "page": 0xFF00, "kind": "input", "report_id": 4, "offset": offset, "scale": 20.25 });
+        let kept = profiles_from_rows(vec![row(0), row(2)]);
+        assert_eq!(kept.iter().map(|p| p.offset).collect::<Vec<_>>(), [2]);
     }
 
     #[test]
