@@ -26,6 +26,12 @@ Reply copy-paste text lives in `device-support-replies-pending.md`.
 - **#44** (`342D:E410/E411`), **#45** (`4C4A:4155`), **#46** (Attack Shark L80 Pro): no battery data in the issues, no reader.
 - `main` is now past `b5da332` (#41 and #43 merged), and this fix comes on top. The files submitted to Microsoft are the older `b5da332` build and contain none of these.
 
+## Antivirus: silent installer removed 2026-12-22
+
+- The app no longer downloads Setup to `%TEMP%` and runs it with `/VERYSILENT` (the pattern malware downloaders use). The update action opens the release page in the browser. **Unverified** whether this changes the Microsoft ML label: it needs a VirusTotal scan of a build with it.
+- Installed versions up to 2.2.2 still have the old updater, so releases must keep `WirelessBattery-Setup.exe`, `SHA256.txt` and the installer's `/AUTORESTART` handling.
+- **Microsoft closed submission `d06d7569-…`** (reply pasted by the owner 2026-12-22): "Our scanners show no positive detection, and we have no telemetry indicators for the file(s) submitted". This is about the submitted `b5da332` files only. VirusTotal Reanalyze of those two files is still needed before publishing.
+
 ## 2.2.2 release attempt 2026-12-13 — BLOCKED (golden rule)
 
 CI run 49074184729 on `b5da332`. Local Defender clean on Setup, portable EXE and ZIP. VirusTotal: Setup `66aa139e…` **5/69**, Portable `41cb9737…` **2/69** — **Microsoft `Trojan:Win32/Wacatac.B!ml`** on both (cloud ML; 2.2.1 had Microsoft clean). Not published, no tag. Notes draft in `.github/release-v2.2.2.md` (placeholders). Next: Microsoft false-positive submission, then VT Reanalyze; publish only when Microsoft is undetected.

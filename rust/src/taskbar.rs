@@ -73,7 +73,6 @@ struct State {
 enum Job {
     Report(String),
     Update(Result<Option<updater::Release>, String>, bool),
-    Install(Result<(), String>),
 }
 
 struct Drag {
@@ -1168,13 +1167,13 @@ fn handle_flyout_action(window: HWND, code: usize, extra: isize) {
             });
         }
         12 => {
-            let can_install = STATE.with(|state| {
+            let known = STATE.with(|state| {
                 let state = state.borrow();
                 let state = state.as_ref().unwrap();
                 state.update.is_some() && state.job.is_none()
             });
-            if can_install {
-                start_update();
+            if known {
+                open_update_page(CONTROLLER.get());
             } else {
                 STATE.with(|state| state.borrow_mut().as_mut().unwrap().check_updates(true));
             }
@@ -1559,9 +1558,9 @@ fn complete_job(window: HWND, job: Job) {
             if manual {
                 let available = STATE.with(|state| state.borrow().as_ref().unwrap().update.as_ref().map(|release| release.version.clone()));
                 if let Some(version) = available {
-                    let message = format!("{} {version}", tr("Install update"));
+                    let message = format!("{} {version}", tr("Download update"));
                     if flyout::show_confirm_dialog(&message) {
-                        start_update();
+                        open_update_page(window);
                     }
                 } else {
                     notice(window, &tr("No newer release is available."));
@@ -1570,19 +1569,22 @@ fn complete_job(window: HWND, job: Job) {
                 notice(window, &format!("{} {version}", tr("Update available")));
             }
         }
-        Job::Update(Err(error), true) | Job::Install(Err(error)) => notice(window, &error),
+        Job::Update(Err(error), true) => notice(window, &error),
         _ => {}
     }
 }
 
-fn start_update() {
+fn open_update_page(window: HWND) {
+    // Taken out of the state first: opening the browser can pump messages that borrow it again.
+    let Some(release) = STATE.with(|state| state.borrow_mut().as_mut().unwrap().update.take()) else { return };
+    let opened = updater::open_release_page(&release);
+    // Kept, so the menu still offers the download if the browser was closed.
     STATE.with(|state| {
         let mut state = state.borrow_mut();
         let state = state.as_mut().unwrap();
-        if state.job.is_none() && let Some(release) = state.update.take() {
-            state.do_job(move || Job::Install(updater::install(&release)));
-        }
+        if state.update.is_none() { state.update = Some(release); }
     });
+    if let Err(error) = opened { notice(window, &error); }
 }
 
 fn current_displays() -> BTreeSet<String> {
