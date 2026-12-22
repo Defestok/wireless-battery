@@ -139,7 +139,10 @@ The complete corresponding source code is in this repository; every release also
     cargo test --locked
     cargo build --release --locked
 
-The installer is built with Inno Setup 6 from `rust/installer.iss`. Portable ZIP is the release EXE plus `LICENSE` only (single EXE).
+    cd installer
+    cargo build --release --locked
+
+The last two lines build the setup, a small Rust program that stores the app and `LICENSE` uncompressed and also serves as the uninstaller. Rename `installer/target/release/wireless-battery-setup.exe` to `WirelessBattery-Setup.exe`. `scripts/test-setup.ps1` installs, updates and removes it for real; run it on a test machine only. Portable ZIP is the release EXE plus `LICENSE` only (single EXE).
 
 `--scan` prints the current device readings. `--languages` lists the built-in languages. `--demo` draws sample indicators without querying hardware.
 
