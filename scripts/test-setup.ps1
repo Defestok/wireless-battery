@@ -123,7 +123,9 @@ $ui = [System.Windows.Automation.AutomationElement]
 function Get-Element($Process, [string]$Name) {
     $byProcess = New-Object System.Windows.Automation.PropertyCondition($ui::ProcessIdProperty, $Process.Id)
     foreach ($window in $ui::RootElement.FindAll('Children', $byProcess)) {
-        foreach ($element in $window.FindAll('Descendants', [System.Windows.Automation.Condition]::TrueCondition)) {
+        # Only what can be pressed: a button's label is an element with the same name.
+        $pressable = New-Object System.Windows.Automation.PropertyCondition($ui::IsInvokePatternAvailableProperty, $true)
+        foreach ($element in $window.FindAll('Descendants', $pressable)) {
             if ($element.Current.Name -eq $Name) { return $element }
         }
     }
