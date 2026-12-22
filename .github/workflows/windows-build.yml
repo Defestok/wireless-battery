@@ -49,16 +49,25 @@ jobs:
           Copy-Item -LiteralPath .\target\release\wireless-battery.exe -Destination .\target\release\WirelessBattery.exe -Force
           Compress-Archive -Path @('.\target\release\WirelessBattery.exe','.\LICENSE') -DestinationPath .\target\release\WirelessBattery-portable.zip -Force
 
-          $isccCandidates = @(
-            (Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'),
-            (Join-Path $env:ProgramFiles 'Inno Setup 6\ISCC.exe')
-          )
-          $compiler = $isccCandidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
-          if (-not $compiler) {
-            throw 'Inno Setup 6 ISCC.exe not found under Program Files. Install Inno Setup 6 or add ISCC to the image.'
-          }
-          & $compiler installer.iss
-          if ($LASTEXITCODE -ne 0) { throw 'Inno Setup compilation failed.' }
+          # The setup stores the app built above as a plain resource; its tests check that too.
+          Set-Location installer
+          cargo test --release --locked
+          if ($LASTEXITCODE -ne 0) { throw 'Setup tests failed.' }
+          cargo build --release --locked
+          if ($LASTEXITCODE -ne 0) { throw 'Setup build failed.' }
+          Copy-Item -LiteralPath .\target\release\wireless-battery-setup.exe -Destination ..\target\release\WirelessBattery-Setup.exe -Force
+
+      - name: Install, update and uninstall for real
+        shell: powershell
+        run: .\scripts\test-setup.ps1 -Setup .\rust\target\release\WirelessBattery-Setup.exe -App .\rust\target\release\WirelessBattery.exe -Screenshots .\rust\target\setup-screenshots
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: setup-screenshots
+          path: rust/target/setup-screenshots
+          retention-days: 7
+          if-no-files-found: ignore
 
       - name: Write and verify SHA256.txt
         shell: powershell
