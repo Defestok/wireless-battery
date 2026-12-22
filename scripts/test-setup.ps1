@@ -120,14 +120,13 @@ Test-Removed
 Write-Host 'Guided install and uninstall'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
 $ui = [System.Windows.Automation.AutomationElement]
-function Get-Element($Process, [string]$Name) {
+Add-Type -Namespace Test -Name Native -MemberDefinition '[DllImport("user32.dll")] public static extern IntPtr SendMessageW(IntPtr window, uint message, IntPtr wparam, IntPtr lparam);'
+# The process's window that shows this heading, if it is open.
+function Get-Window($Process, [string]$Heading) {
     $byProcess = New-Object System.Windows.Automation.PropertyCondition($ui::ProcessIdProperty, $Process.Id)
+    $byName = New-Object System.Windows.Automation.PropertyCondition($ui::NameProperty, $Heading)
     foreach ($window in $ui::RootElement.FindAll('Children', $byProcess)) {
-        # Only what can be pressed: a button's label is an element with the same name.
-        $pressable = New-Object System.Windows.Automation.PropertyCondition($ui::IsInvokePatternAvailableProperty, $true)
-        foreach ($element in $window.FindAll('Descendants', $pressable)) {
-            if ($element.Current.Name -eq $Name) { return $element }
-        }
+        if ($window.FindFirst('Descendants', $byName)) { return [IntPtr]$window.Current.NativeWindowHandle }
     }
 }
 function Save-Screen([string]$Name) {
@@ -140,23 +139,26 @@ function Save-Screen([string]$Name) {
     $image.Save((Join-Path (Resolve-Path $Screenshots) "$Name.png"))
     $graphics.Dispose(); $image.Dispose()
 }
-function Push-Button($Process, [string]$Name, [string]$Picture) {
-    Check (Wait-Until { Get-Element $Process $Name } 30) "the window offers '$Name'"
+# Presses a button by its number, with the message Windows has for that (TDM_CLICK_BUTTON).
+function Push-Button($Process, [string]$Heading, [int]$Button, [string]$Picture) {
+    $shown = Wait-Until { Get-Window $Process $Heading } 30
     Start-Sleep -Milliseconds 700
     Save-Screen $Picture
-    (Get-Element $Process $Name).GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Check $shown "the window says '$Heading'"
+    $null = [Test.Native]::SendMessageW((Get-Window $Process $Heading), 0x466, [IntPtr]$Button, [IntPtr]::Zero)
 }
+$first = 101; $close = 8
 $window = Start-Process -FilePath $Setup -PassThru
 $null = $window.Handle
-Push-Button $window 'Install' '1-install'
-Push-Button $window 'Close' '2-installed'
+Push-Button $window "Install Wireless Battery $version" $first '1-install'
+Push-Button $window 'Wireless Battery is installed' $close '2-installed'
 Check ($window.WaitForExit(30000) -and $window.ExitCode -eq 0) 'the guided install succeeds'
 Check (Wait-Until { @(Get-Running).Count -eq 1 }) 'the app starts afterwards'
 Test-Installed
 $window = Start-Process -FilePath (Join-Path $dir 'Uninstall.exe') -PassThru
 $null = $window.Handle
-Push-Button $window 'Remove' '3-remove'
-Push-Button $window 'Close' '4-removed'
+Push-Button $window 'Remove Wireless Battery?' $first '3-remove'
+Push-Button $window 'Wireless Battery was removed' $close '4-removed'
 Check ($window.WaitForExit(30000) -and $window.ExitCode -eq 0) 'the guided uninstall succeeds'
 Test-Removed
 
