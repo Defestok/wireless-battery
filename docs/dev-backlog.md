@@ -19,6 +19,23 @@ Reply copy-paste text lives in `device-support-replies-pending.md`.
 
 ---
 
+## Issue pass 2026-12-22
+
+- **#42** (widget vanishes on the second monitor while a game has focus): two causes hardened, **not reproduced or confirmed on the reporter's PC**. (1) `tray_probe` dropped the known tray position when a UI Automation check found nothing; a secondary taskbar has no fallback window, so the strip was hidden. The last position is now kept. (2) The strip is raised again when a taskbar sibling covers it. If it still happens, ask for a `WIRELESS_BATTERY_WIDGET_LOG` file.
+- **#34** HS5 report arrived: `10D6:B011`, vendor channels `FF90:0001` and `FF82:0001`, **0 reports** in the listen capture. Protocol unknown, no reader.
+- **#44** (`342D:E410/E411`), **#45** (`4C4A:4155`), **#46** (Attack Shark L80 Pro): no battery data in the issues, no reader.
+- `main` is now past `b5da332` (#41 and #43 merged), and this fix comes on top. The files submitted to Microsoft are the older `b5da332` build and contain none of these.
+
+## 2.2.2 release attempt 2026-12-13 — BLOCKED (golden rule)
+
+CI run 49074184729 on `b5da332`. Local Defender clean on Setup, portable EXE and ZIP. VirusTotal: Setup `66aa139e…` **5/69**, Portable `41cb9737…` **2/69** — **Microsoft `Trojan:Win32/Wacatac.B!ml`** on both (cloud ML; 2.2.1 had Microsoft clean). Not published, no tag. Notes draft in `.github/release-v2.2.2.md` (placeholders). Next: Microsoft false-positive submission, then VT Reanalyze; publish only when Microsoft is undetected.
+
+**Root cause (bisect, same day):** fresh VT uploads of CI builds — `2c87aaf` (exact 2.2.1 code, built 2026-12-02) `2f114a13…`, `c630cef` `fedec9f6…`, `6dc14da` `d480afde…` — are **all** `Trojan:Win32/Wacatac.B!ml` on Microsoft. Not caused by the 2.2.2 changes: Microsoft's cloud ML now flags any new unsigned build of this app (2.2.1's published hash was scanned before the model change). Metadata is complete (VERSIONINFO, manifest, icon); only missing piece is a code signature. Fix = Microsoft developer false-positive submission (needs owner's Microsoft sign-in), longer term code signing. No obfuscation/packing tricks.
+
+**Toolchain check:** published 2.2.0/2.2.1 were built locally (MSVC Rich build 35213), CI uses 35230; same rustc `20ddd017`, same imports/sections/VERSIONINFO. A local 2.2.2 build (35213, Inno Setup from `%LOCALAPPDATA%\Programs\Inno Setup 6`) is **also** Wacatac.B!ml (portable `5e256e10…`, Setup `4420950c…`, Defender clean). So it is not CI vs local either: Microsoft's ML flags every new, unsigned, zero-reputation hash since ~Dec 2. Only real fixes: Microsoft developer FP submission, and code signing (SignPath Foundation is free for OSS; Azure Trusted Signing is paid).
+
+**Microsoft FP submitted 2026-12-13:** https://www.microsoft.com/en-us/wdsi/submission/d06d7569-1e5d-4156-bfbb-7dce120612c0 — ZIP with the **local** build (Setup `4420950c…`, portable `5e256e10…`, both in `rust/target/release` with a verified `SHA256.txt`). Status Pending. When Microsoft clears it: VT Reanalyze both hashes → Microsoft undetected, ≤ 5 total, no Trojan → fill `.github/release-v2.2.2.md` + README → tag `v2.2.2` on `b5da332` → publish those exact files. Do not rebuild (hash would change and need a new submission).
+
 ## Scan 2026-12-13 (after 2.2.1)
 
 GitHub open issues #34 #35 #37 #39 #40 + PR #36 read in full. Reddit links (`1y1hpy3` comments `19ttk7oxhfttx`, `19tnhan43uuo5`, `19to215v2ezls`; `1y6gu3i` comment `19t9nhfr4k290`) **not read** — reddit.com blocked for the agent in both browsers; needs a paste.
