@@ -52,6 +52,14 @@ fn best_tray_edge(rects: &[(RECT, bool)], bar: RECT, vertical: bool) -> Option<i
         .min()
 }
 
+/// The distance to remember after a check. A check that finds nothing keeps the earlier answer:
+/// while a game has the focus, UI Automation can fail or report every tray icon as off-screen
+/// although the taskbar on the other monitor is still visible (#42). Forgetting the place then
+/// would hide the widget, because a secondary taskbar has no window to fall back on.
+fn remembered_edge(found: Option<i32>, previous: Option<i32>, bar_length: i32) -> Option<i32> {
+    found.or(previous.filter(|distance| (1..bar_length).contains(distance)))
+}
+
 /// Where a taskbar's notification area begins.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TrayEdge {
@@ -113,6 +121,11 @@ pub fn tray_left(bar: HWND, bar_rect: RECT, notify: HWND, msg: u32) -> TrayEdge 
             {
                 let mut g = CACHE.lock().unwrap_or_else(|e| e.into_inner());
                 let c = g.get_or_insert_with(Cache::default);
+                // An answer for the other orientation is a distance along the wrong axis.
+                let previous = c.known.get(&key)
+                    .filter(|e| (e.bar.3 - e.bar.1 > e.bar.2 - e.bar.0) == vertical)
+                    .and_then(|e| e.from_right);
+                let from_right = remembered_edge(from_right, previous, hi - lo);
                 c.known.insert(key, Entry { bar: r, from_right, at: Instant::now(), dirty: false });
                 c.known.retain(|_, e| e.at.elapsed() < REFRESH * 4);
                 c.asked.remove(&key);
@@ -311,6 +324,22 @@ fn items(bar: HWND, bar_rect: RECT, notify: HWND, msg: u32, max_age: Duration) -
         let notify = notify.0 as isize;
         std::thread::spawn(move || {
             let (mut labelled, mut tray) = probe_items(key).unwrap_or_default();
+            // A taskbar always has at least a Start button, so nothing at all means the check
+            // failed (e.g. while a game has the focus, #42): keep the last answer for this place.
+            if labelled.is_empty() && tray.is_empty() {
+                let kept = LEFT.lock().unwrap_or_else(|e| e.into_inner()).as_mut()
+                    .and_then(|m| m.get_mut(&key))
+                    .filter(|e| e.bar == r)
+                    .map(|e| { e.at = Instant::now(); e.generation = generation; })
+                    .is_some();
+                if kept {
+                    crate::util::debug_log(|| format!("taskbar {key:X}: no items reported, keeping the last ones"));
+                    if let Some(b) = LEFT_BUSY.lock().unwrap_or_else(|e| e.into_inner()).as_mut() {
+                        b.remove(&key);
+                    }
+                    return;
+                }
+            }
             labelled.sort();
             tray.sort();
             let items: Vec<(i32, i32)> = labelled.iter().map(|&(l, r, _)| (l, r)).collect();
@@ -442,6 +471,17 @@ mod tests {
         assert_eq!(best_tray_edge(&[clock, visible], bar, false), Some(1800));
         assert_eq!(best_tray_edge(&[collapsed, visible, outside], bar, false), Some(1800));
         assert_eq!(best_tray_edge(&[collapsed, outside], bar, false), None);
+    }
+
+    #[test]
+    fn failed_check_keeps_the_last_tray_edge() {
+        // A game took the focus and UI Automation found nothing: keep the place (#42).
+        assert_eq!(remembered_edge(None, Some(180), 1440), Some(180));
+        // A real answer always wins.
+        assert_eq!(remembered_edge(Some(220), Some(180), 1440), Some(220));
+        // Nothing known yet, or a distance that no longer fits the taskbar.
+        assert_eq!(remembered_edge(None, None, 1440), None);
+        assert_eq!(remembered_edge(None, Some(1500), 1440), None);
     }
 
     #[test]

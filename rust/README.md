@@ -1,6 +1,6 @@
 # Wireless Battery
 
-Wireless Battery draws battery levels next to the notification area or clock on each horizontal taskbar. Hover for device details. Left- or right-click the strip/tray icon to open the flyout: show or hide devices, choose displays under Settings, manage Windows startup, check for updates, copy a device report, or Exit. When the strip is hidden (Show on the taskbar off), a system tray icon remains so you can open the flyout. Hold the left button on a device, move it to another position, and release to save the order.
+Wireless Battery draws battery levels next to the notification area or clock on each taskbar, horizontal or vertical. Hover for device details. Left- or right-click the strip/tray icon to open the flyout: show or hide devices, choose displays under Settings, manage Windows startup, check for updates, copy a device report, or Exit. When the strip is hidden (Show on the taskbar off), a system tray icon remains so you can open the flyout. Hold the left button on a device, move it to another position, and release to save the order.
 
 Charging readings and their lightning marks are green. A battery at 25% or below is red while discharging. Disconnected devices show their last reading in gray, including after a restart.
 
@@ -26,4 +26,4 @@ The 21 languages are Chinese (Simplified and Traditional), Czech, Dutch, English
 
 The Rust source is distributed under [GPL-3.0-or-later](LICENSE). See [device coverage](DEVICE-COVERAGE.md) for tested paths and gaps.
 
-From 2.2.0 the app is a single EXE: former Compat HID paths and the G HUB WebSocket client run in-process. Build the optional installer with Inno Setup from `installer.iss` (main EXE + license only).
+From 2.2.0 the app is a single EXE: former Compat HID paths and the G HUB WebSocket client run in-process. The setup is a small Rust program of its own in [`installer/`](installer): build the app first, then run `cargo build --release --locked` in that folder. It holds the main EXE and the license only.
