@@ -16,10 +16,10 @@ Battery levels of your wireless headset, mouse, keyboard and controller, right o
 
 **Download:** https://github.com/cngksy/wireless-battery/releases/latest — `WirelessBattery-Setup.exe` (recommended) or `WirelessBattery-portable.zip`. No GitHub account needed.
 
-- **Wireless Battery - Setup:** SHA-256 `3893f524a26222ae53e546f2d285813d07af960481bd65192ea42882dbead01d` — [VirusTotal report](https://www.virustotal.com/gui/file/3893f524a26222ae53e546f2d285813d07af960481bd65192ea42882dbead01d)
-- **Wireless Battery - Portable:** SHA-256 `49e4bfc4f09242eb68eab9eeafee4ace82f033d6f631bfe66fb51fa3c77a9750` — [VirusTotal report](https://www.virustotal.com/gui/file/49e4bfc4f09242eb68eab9eeafee4ace82f033d6f631bfe66fb51fa3c77a9750)
+- **Wireless Battery - Setup:** SHA-256 `5a61411115bd59b683a14fd70ab0d3c22e62dc8c38dce9fec2a9eeb4393fa234` — [VirusTotal report](https://www.virustotal.com/gui/file/5a61411115bd59b683a14fd70ab0d3c22e62dc8c38dce9fec2a9eeb4393fa234)
+- **Wireless Battery - Portable:** SHA-256 `44ac707724b5b5d853edd6f51cd19ff919ac180ee107911b4d6b4732e44a960a` — [VirusTotal report](https://www.virustotal.com/gui/file/44ac707724b5b5d853edd6f51cd19ff919ac180ee107911b4d6b4732e44a960a)
 
-Latest changes: [v2.2.1 release notes](https://github.com/cngksy/wireless-battery/releases/tag/v2.2.1)
+Latest changes: [v2.2.3 release notes](https://github.com/cngksy/wireless-battery/releases/tag/v2.2.3)
 
 ## What’s in the app
 
@@ -139,7 +139,10 @@ The complete corresponding source code is in this repository; every release also
     cargo test --locked
     cargo build --release --locked
 
-The installer is built with Inno Setup 6 from `rust/installer.iss`. Portable ZIP is the release EXE plus `LICENSE` only (single EXE).
+    cd installer
+    cargo build --release --locked
+
+The last two lines build the setup, a small Rust program that stores the app and `LICENSE` uncompressed and also serves as the uninstaller. Rename `installer/target/release/wireless-battery-setup.exe` to `WirelessBattery-Setup.exe`. `scripts/test-setup.ps1` installs, updates and removes it for real; run it on a test machine only. Portable ZIP is the release EXE plus `LICENSE` only (single EXE).
 
 `--scan` prints the current device readings. `--languages` lists the built-in languages. `--demo` draws sample indicators without querying hardware.
 

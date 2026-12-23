@@ -577,6 +577,23 @@ unsafe fn sync_taskbars(readings: &[DeviceStatus], changed: bool) {
     }
 }
 
+/// Whether another visible child of the taskbar lies above `window` where it is (`bounds`).
+unsafe fn covered_by_sibling(window: HWND, bounds: RECT) -> bool {
+    unsafe {
+        let mut above = window;
+        // Bounded: the order can change while walking it.
+        for _ in 0..64 {
+            let Ok(next) = GetWindow(above, GW_HWNDPREV) else { return false };
+            above = next;
+            let mut rect = RECT::default();
+            if IsWindowVisible(above).as_bool() && GetWindowRect(above, &mut rect).is_ok()
+                && rect.left < bounds.right && rect.right > bounds.left
+                && rect.top < bounds.bottom && rect.bottom > bounds.top { return true }
+        }
+        false
+    }
+}
+
 unsafe fn place(view: View, readings: &[DeviceStatus], changed: bool) {
     unsafe {
         let anchor = (|| {
@@ -682,6 +699,11 @@ unsafe fn place(view: View, readings: &[DeviceStatus], changed: bool) {
                     true
                 }
             });
+            // Explorer can restack the taskbar's children when another program takes the focus,
+            // leaving the strip "visible" but painted over (#42).
+            if same_bounds && covered_by_sibling(view.window, old) {
+                let _ = SetWindowPos(view.window, Some(HWND_TOP), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            }
             if changed || contrast_changed || !same_bounds || !IsWindowVisible(view.window).as_bool() {
                 if !same_bounds {
                     let _ = SetWindowPos(view.window, Some(HWND_TOP), local.x, local.y, size.cx, size.cy, SWP_NOACTIVATE);

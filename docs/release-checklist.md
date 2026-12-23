@@ -113,7 +113,7 @@ Use a documentation-only commit for README / notes hash updates when the release
 
 - Publish the GitHub release with the scanned assets and notes that already contain VT links.
 - Do not invent CI VirusTotal uploads or API secrets for this gate unless already configured; **local Defender + manual VT + README/notes** is the required bar.
-- Avoid AV-bait packaging (unsigned weird packers/crypters). Stick to the project’s normal Inno Setup / release EXE flow. Code signing is optional and already noted as not yet done for the installer — do not invent a heavy signing pipeline unless the user asks.
+- Avoid AV-bait packaging (unsigned weird packers/crypters). Stick to the project’s own setup (`rust/installer`, plain uncompressed payload) and the normal release EXE. Code signing is optional and already noted as not yet done for the installer — do not invent a heavy signing pipeline unless the user asks.
 
 ## Quick gate
 

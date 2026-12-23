@@ -31,7 +31,7 @@ Full steps and exact Defender commands: `docs/release-checklist.md`.
 
 - Do **not** invent or paste fake VT hashes/links for unreleased builds.
 - Do **not** cut a release or commit release notes/README VT updates unless the user asked **and** the VT hard bar passed.
-- Prefer packaging practices already used in-tree (plain Inno Setup / normal release EXEs). Do not add unsigned weird packers, crypters, or novel obfuscation that triggers AV.
+- Prefer packaging practices already used in-tree (the plain Rust setup in `rust/installer`, normal release EXEs). Its payload stays uncompressed and unencrypted. Do not add unsigned weird packers, crypters, or novel obfuscation that triggers AV.
 - **Do not** ship or embed `WirelessBattery-Compat.exe` (retired). Packing Compat into the Inno stub caused Trojan labels and >5 detections.
 - Do not invent a CI VirusTotal upload requiring API secrets unless already present; local Defender + manual VT + README/notes update is the required bar.
 - CI build artifacts are not a substitute for the maintainer Defender + VT gate before publish.
