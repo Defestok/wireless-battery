@@ -13,7 +13,7 @@ This update brings together everything built since 2.2.1: fixes for problems you
 - **Show offline devices on the taskbar** (#37). A new option in Settings, on by default. Turn it off to keep sleeping or disconnected devices in the device list only.
 - **Smarter “Add wireless device”** (@ShreyasP10, #43). The setup listens once while the device is not charging and once while it is, compares both with the level you enter, and checks the result with live readings before saving. It can also copy a learn report for a GitHub issue, without device paths, serial numbers or Bluetooth names.
 - **Battery voltage in reports.** Device reports and `--scan` now include the raw millivolts for Logitech devices that provide them, which helps us correct wrong percentages.
-- All new app texts are translated into the 21 other languages.
+- The new Settings option is translated into all 21 other languages. The new steps of the guided setup are in English for now.
 
 ### New devices
 
