@@ -1,4 +1,4 @@
-# Wireless Battery 2.2.1
+# Wireless Battery 2.3.0
 
 Battery levels of your wireless headset, mouse, keyboard and controller, right on the Windows 10/11 taskbar.
 
@@ -19,13 +19,22 @@ Battery levels of your wireless headset, mouse, keyboard and controller, right o
 - **Wireless Battery - Setup:** SHA-256 `5a61411115bd59b683a14fd70ab0d3c22e62dc8c38dce9fec2a9eeb4393fa234` — [VirusTotal report](https://www.virustotal.com/gui/file/5a61411115bd59b683a14fd70ab0d3c22e62dc8c38dce9fec2a9eeb4393fa234)
 - **Wireless Battery - Portable:** SHA-256 `44ac707724b5b5d853edd6f51cd19ff919ac180ee107911b4d6b4732e44a960a` — [VirusTotal report](https://www.virustotal.com/gui/file/44ac707724b5b5d853edd6f51cd19ff919ac180ee107911b4d6b4732e44a960a)
 
-Latest changes: [v2.2.3 release notes](https://github.com/cngksy/wireless-battery/releases/tag/v2.2.3)
+Latest changes: [v2.3.0 release notes](https://github.com/cngksy/wireless-battery/releases/tag/v2.3.0)
+
+**New in 2.3.0**
+
+- The widget stays visible on a second monitor while a game has the focus
+- Works on vertical taskbars (docked left or right)
+- Option to keep offline devices off the taskbar
+- More reliable guided setup for unsupported devices
+- New devices: Delux M800 Pro, SteelSeries Apex Pro TKL Wireless 2024, SteelSeries Aerox 9 Wireless WOW Edition
+- New installer written in Rust
 
 ## What’s in the app
 
 Wireless Battery is a small tray app: it reads the battery level of your wireless headset, mouse, keyboard, and controller and keeps that info next to the Windows clock — without opening G HUB, SteelSeries GG, or another vendor window every time.
 
-**Taskbar strip.** Levels appear as compact icons with percentages on the taskbar (left or right per monitor — your choice). Charging shows a bolt; low levels turn coral/red.
+**Taskbar strip.** Levels appear as compact icons with percentages on the taskbar (left or right per monitor — your choice). Charging shows a bolt; low levels turn coral/red. On a vertical taskbar (docked left or right), each device gets its own row above the clock.
 
 ![Taskbar strip on the left with Settings and Display Left / Right / Off](docs/taskbar-strip.png)
 
@@ -48,6 +57,7 @@ Setup needs no administrator rights (Start menu + uninstaller). Portable: extrac
 ## Usage
 
 - Supported devices that report a battery level are detected automatically. Use **Show widget on** → each display’s **Left / Right / Off** to place the strip; **Show on the taskbar** can hide the strip while the tray icon remains.
+- **Show offline devices on the taskbar** (Settings, on by default): turn it off to keep sleeping or disconnected devices in the flyout only.
 - Drag a device row in the flyout to reorder; the taskbar strip order matches.
 - Pencil renames a device; eye shows or hides it. Choices are saved locally.
 - If your device does not show up, use **Add wireless device** or **Copy device report** under Settings. Paste the report with Ctrl+V. No browser page is opened. The report contains no device paths, serial numbers or Bluetooth device names. For a headset, one report while charging and one while not charging helps the most.
@@ -84,6 +94,7 @@ These models have built-in support in Wireless Battery.
 - **AttackShark** X11 / V3
 - **ATK** X1 SE
 - **AULA** F75 Max
+- **Delux** M800 Pro
 - **Endgame Gear** OP1w 4K v2
 - **HyperX** Cloud Alpha Wireless
 - **HyperX** Cloud Alpha 2 Wireless
@@ -103,8 +114,96 @@ These models have built-in support in Wireless Battery.
 - **SteelSeries** Aerox 5 Wireless
 - **SteelSeries** Aerox 9 Wireless (incl. WOW Edition)
 - **SteelSeries** Arctis Nova 4
+- **SteelSeries** Arctis Nova Pro Wireless
 - **IPI** PIAO / Float 88
 - **VXE** R1 / NordicMouse
+
+### More models with a built-in reader
+
+The app also has readers for the models below. Not every one has been confirmed on real hardware, and support can depend on the receiver or firmware. If yours shows a wrong level or does not appear, [send a device report](#bug-report).
+
+<details>
+<summary><b>Headsets and earbuds</b></summary>
+
+- **ASTRO / Logitech** A50 (Gen 4, Gen 5, X), A20 X
+- **ASUS** ROG Pelta
+- **Audeze** Maxwell, Maxwell 2 (including Xbox versions)
+- **Corsair** HS70 Pro Wireless, HS80 RGB Wireless, HS80 MAX Wireless, Virtuoso XT, Void Wireless v2
+- **Fractal** Scape
+- **HyperX** Cloud II Wireless, Cloud II Core Wireless, Cloud III S Wireless, Cloud Core Wireless, Cloud Flight, Cloud Flight S, Cloud Stinger Core Wireless, Cloud Stinger 3 Wireless
+- **Jabra** Evolve2 65, Evolve3 75
+- **JBL** Quantum 800
+- **Logitech** G321, G435, G522, G533, G930, PRO X 2 LIGHTSPEED
+- **MCHOSE** V9 Pro, V9 Pro 2, V9 Turbo+, X9
+- **Motorola** Moto Buds, Moto Buds+
+- **Razer** Barracuda X, Barracuda X Chroma, BlackShark V3, BlackShark V3 X, Kraken V3 Pro, Nari
+- **ROCCAT** Syn Max Air
+- **Sony** INZONE H5, PULSE 3D
+- **SteelSeries** Arctis 1 Wireless, Arctis 7, Arctis 7+, Arctis 9, Arctis Pro Wireless, Arctis GameBuds, Arctis Nova 3P Wireless, Nova 5, Nova 7, Nova Elite, Nova Pro Omni
+- **Turtle Beach** Atlas Air
+
+</details>
+
+<details>
+<summary><b>Mice</b></summary>
+
+- **AJAZZ** AJ139, AJ179 families
+- **ASUS** ROG Chakram, Chakram X, Gladius III, Harpe Ace Extreme / Mini, Keris, Keris II, Pugio II, Spatha X, Strix Impact II / III Wireless, TUF Gaming M4 Wireless
+- **ATK** F1 Pro, Mercury M1, N9 Pro, N9 Ultra
+- **Attack Shark** R11 Ultra, V3 Pro, V6, X3 Max, X6 / R1
+- **Corsair** Harpoon RGB Wireless, Scimitar Elite Wireless SE
+- **DAREU** EM901X
+- **Darmoshark** M3, M3S, M3 Pro
+- **Delux** M900 Pro
+- **Endgame Gear** OP1w 4K, XM2w 4K, XM2w 4K v2
+- **Fantech** Helios Go XD5, Raigor
+- **FNATIC** BOLT
+- **G-Wolves** Fenrir, HSK, HTR, HTS, HTX families
+- **Hitscan** Hyperlight, Hyperlight X
+- **HyperX** Pulsefire Haste 2 Wireless, Pulsefire Saga Pro
+- **Incott** 8K mice
+- **Inphic** IN10 MAX, IN10R MAX
+- **Keychron** M1, M2, M3, M6, M7, Nape Pro
+- **LAMZU**, **Pulsar**, **RAWM**, **Redragon**, **Zaopin** wireless mice on compatible receivers
+- **Machenike** L7 Mix
+- **MCHOSE** G3 V2 and other MCHOSE mice
+- **Ninjutso** Sora V2
+- **NZXT** Lift Elite
+- **Rapoo** VT3 Max Gen2, VT9 Pro
+- **Razer** wireless mice that report battery over the standard Razer protocol
+- **Scyrox** V6 / V8
+- **SteelSeries** Aerox 3 Wireless, Prime Wireless, Rival 3 Wireless, Rival 650 Wireless
+- **VGN / VXE** Dragonfly families
+- **WLmouse** Beast X, Beast X Mini, Beast X Max
+- **ZOWIE** DW models, U2
+
+</details>
+
+<details>
+<summary><b>Keyboards</b></summary>
+
+- **ASUS** ROG Azoth, Azoth X, Azoth Extreme, Falchion RX Low Profile, Strix Scope II 96 Wireless
+- **ATK** V75X
+- **AULA** F87 Pro V2, F108 Pro V2
+- **DAREU** EK75 Pro
+- **Keychron** wireless keyboards over the Keychron Link receiver (standard firmware may not report a level over 2.4 GHz)
+- **MageGee** Light87
+- **MCHOSE** G75 V2, K99 V3
+- **Razer** wireless keyboards that report battery over the standard Razer protocol
+- **VGN / VXE** N75 Pro, S99, V87, V98 Pro, VXE75
+- **Yunzii** B87
+
+</details>
+
+<details>
+<summary><b>Controllers</b></summary>
+
+- **BEITONG** KP70
+- **Flydigi** Apex 6, Apex 6 Pro, Vader 5 Pro
+- **GameSir** G7 Pro 8K
+- **Valve** Steam Controller
+
+</details>
 
 ### Known limitations
 
