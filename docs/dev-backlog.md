@@ -19,6 +19,11 @@ Reply copy-paste text lives in `device-support-replies-pending.md`.
 
 ---
 
+## 2.3.0 build 2026-12-23 (rejected, do not publish)
+
+- CI run 51260724561 on `5943d0d`: 2.2.3 code with only the version number changed. Defender clean in CI. VirusTotal: app `e0049ff5…` 1/70, Microsoft clean; Setup `96b3c8c3…` 2/70 with Microsoft `Trojan:Win32/Wacatac.B!ml`. Fails the hard bar.
+- 2.2.3 below holds the same code and passes, so it stays the release candidate.
+
 ## 2.2.3 with the Rust setup 2026-12-22 (current candidate)
 
 - Inno Setup is gone; `rust/installer` builds the setup and uninstaller (plain RCDATA payload). `scripts/test-setup.ps1` covers silent and guided install, update over a running app, a locked file, update from the published 2.2.1, and uninstall. Not tested: the folder picker, Windows 11, the translated dialogs.

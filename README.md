@@ -1,4 +1,4 @@
-# Wireless Battery 2.3.0
+# Wireless Battery 2.2.3
 
 Battery levels of your wireless headset, mouse, keyboard and controller, right on the Windows 10/11 taskbar.
 
@@ -19,9 +19,9 @@ Battery levels of your wireless headset, mouse, keyboard and controller, right o
 - **Wireless Battery - Setup:** SHA-256 `5a61411115bd59b683a14fd70ab0d3c22e62dc8c38dce9fec2a9eeb4393fa234` — [VirusTotal report](https://www.virustotal.com/gui/file/5a61411115bd59b683a14fd70ab0d3c22e62dc8c38dce9fec2a9eeb4393fa234)
 - **Wireless Battery - Portable:** SHA-256 `44ac707724b5b5d853edd6f51cd19ff919ac180ee107911b4d6b4732e44a960a` — [VirusTotal report](https://www.virustotal.com/gui/file/44ac707724b5b5d853edd6f51cd19ff919ac180ee107911b4d6b4732e44a960a)
 
-Latest changes: [v2.3.0 release notes](https://github.com/cngksy/wireless-battery/releases/tag/v2.3.0)
+Latest changes: [v2.2.3 release notes](https://github.com/cngksy/wireless-battery/releases/tag/v2.2.3)
 
-**New in 2.3.0**
+**New in 2.2.3**
 
 - The widget stays visible on a second monitor while a game has the focus
 - Works on vertical taskbars (docked left or right)
