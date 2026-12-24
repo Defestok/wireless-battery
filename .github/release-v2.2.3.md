@@ -43,8 +43,8 @@ Thanks to @ShreyasP10, @Kirom, @Avik3-hub and everyone who sent a report.
 ## Verification
 
 - Microsoft Defender: custom file scan (ScanType 3) after SignatureUpdate — **no threats found** in the final Setup, app or portable ZIP.
-- **Wireless Battery - Setup:** [VirusTotal report](https://www.virustotal.com/gui/file/5a61411115bd59b683a14fd70ab0d3c22e62dc8c38dce9fec2a9eeb4393fa234) — 1/70, Microsoft clean
-- **Wireless Battery - Portable:** [VirusTotal report](https://www.virustotal.com/gui/file/44ac707724b5b5d853edd6f51cd19ff919ac180ee107911b4d6b4732e44a960a) — 2/69, Microsoft clean
+- **Wireless Battery - Setup:** [VirusTotal report](https://www.virustotal.com/gui/file/5a61411115bd59b683a14fd70ab0d3c22e62dc8c38dce9fec2a9eeb4393fa234) — 1/69 on 2026-12-23, Microsoft clean
+- **Wireless Battery - Portable:** [VirusTotal report](https://www.virustotal.com/gui/file/44ac707724b5b5d853edd6f51cd19ff919ac180ee107911b4d6b4732e44a960a) — 3/69 on 2026-12-24, including the machine-learning label `Trojan:Win32/Wacatac.B!ml` from Microsoft’s engine, which we consider a false positive
 - **SHA-256 (from `SHA256.txt`):**
   - Setup `WirelessBattery-Setup.exe`: `5a61411115bd59b683a14fd70ab0d3c22e62dc8c38dce9fec2a9eeb4393fa234`
   - Portable `WirelessBattery.exe`: `44ac707724b5b5d853edd6f51cd19ff919ac180ee107911b4d6b4732e44a960a`
