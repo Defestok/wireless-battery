@@ -54,6 +54,10 @@ struct State {
     readings: Vec<DeviceStatus>,
     pending: Option<Receiver<Vec<DeviceStatus>>>,
     next: Instant,
+    /// Separate deadline for short, targeted retries; normal polling is not delayed by them.
+    retry_at: Option<Instant>,
+    retry_ids: Vec<(u16, u16)>,
+    pending_retry: Option<Vec<(u16, u16)>>,
     demo: bool,
     preferences: Preferences,
     misses: HashMap<String, u8>,
@@ -182,7 +186,8 @@ impl Tooltips {
                 let right = left + strip::cell_extent(reading, dpi, vertical);
                 let name = &reading.name;
                 let level = strip::label(reading);
-                let state = if reading.charging && (reading.connected || reading.asleep) { tr("Charging") }
+                let state = if reading.checking { tr("Loading...") }
+                    else if reading.charging && (reading.connected || reading.asleep) { tr("Charging") }
                     else if reading.asleep { tr("asleep") }
                     else if !reading.connected { tr("disconnected") }
                     else { String::new() };
@@ -236,13 +241,34 @@ impl State {
         }
         let (sender, receiver) = mpsc::channel();
         self.pending = Some(receiver);
-        // Urgent follow-ups override this in `receive` after each plug/unplug pass.
+        self.pending_retry = None;
+        self.retry_at = None;
+        self.retry_ids.clear();
+        // Full poll deadline is reset after the result, so driver cooldowns cannot skip it.
         self.next = Instant::now() + Duration::from_secs(60);
         std::thread::spawn(move || {
             let mut readings = crate::compatible::poll();
             if let Some(pc) = support::pc_battery() { readings.push(pc); }
             let _ = sender.send(readings);
         });
+    }
+
+    fn poll_due(&mut self) {
+        if self.demo || self.pending.is_some() { return }
+        let now = Instant::now();
+        if now >= self.next {
+            self.poll();
+        } else if self.retry_at.is_some_and(|at| now >= at) {
+            self.retry_at = None;
+            let ids = std::mem::take(&mut self.retry_ids);
+            if ids.is_empty() { return }
+            let (sender, receiver) = mpsc::channel();
+            self.pending = Some(receiver);
+            self.pending_retry = Some(ids.clone());
+            std::thread::spawn(move || {
+                let _ = sender.send(device::poll_battery_retries(&ids));
+            });
+        }
     }
 
     /// USB arrival/removal (Windows connect/disconnect sound): rescan presence and charging ASAP,
@@ -260,21 +286,41 @@ impl State {
     fn receive(&mut self) -> bool {
         match self.pending.as_ref().map(Receiver::try_recv) {
             Some(Ok(incoming)) => {
+                let scope = self.pending_retry.take();
+                if scope.is_none() {
+                    self.next = Instant::now() + Duration::from_secs(60);
+                }
                 let mut observed: Vec<_> = incoming.into_iter().filter(|d| d.percent >= 0 || !d.level_text.is_empty()).collect();
                 crate::compatible::collapse_duplicates(&mut observed);
                 for current in &observed { self.misses.remove(&current.key); }
+                // A cached value retained during a failed poll is not a new battery measurement.
+                if !self.demo { history::record_all(&observed); }
+                let mut retry_ids = BTreeSet::new();
                 for previous in self.readings.drain(..) {
                     // Same physical device under another key/path (cable vs receiver / Nearlink) —
                     // do not keep a second gray entry beside the live one.
                     if observed.iter().any(|reading| crate::compatible::same_physical_device(reading, &previous)) {
+                        self.misses.remove(&previous.key);
+                        continue;
+                    }
+                    // A partial poll says nothing about unrelated devices.
+                    if scope.as_ref().is_some_and(|ids| !device::retryable_receiver(&previous) || !previous.hw.is_some_and(|id| ids.contains(&id))) {
+                        observed.push(previous);
                         continue;
                     }
                     if !observed.iter().any(|reading| reading.key == previous.key) {
                         let missed = self.misses.entry(previous.key.clone()).or_default();
-                        *missed = missed.saturating_add(1);
+                        // Urgent full polls can hit the driver's sleep cooldown. They must not
+                        // consume a pending short retry as though it had actually been attempted.
+                        if scope.is_some() || !previous.checking || *missed == 0 {
+                            *missed = missed.saturating_add(1);
+                        }
                         // Receiver still there → asleep; hardware gone → keep gray as disconnected.
                         let plugged = previous.hw.is_some_and(device::hid_plugged);
-                        if let Some(kept) = retain_missing_device(previous, *missed, plugged) {
+                        if device::retry_missing_battery(&previous, *missed, plugged) {
+                            if let Some(id) = previous.hw { retry_ids.insert(id); }
+                            observed.push(DeviceStatus { checking: true, ..previous });
+                        } else if let Some(kept) = retain_missing_device(previous, *missed, plugged) {
                             observed.push(kept);
                         }
                     }
@@ -291,9 +337,8 @@ impl State {
                 });
                 self.readings = observed;
                 crate::remembered::save(&self.readings);
-                if !self.demo {
-                    history::record_all(&self.readings.iter().filter(|r| r.connected && !r.asleep).cloned().collect::<Vec<_>>());
-                }
+                self.retry_ids = retry_ids.into_iter().collect();
+                self.retry_at = (!self.retry_ids.is_empty()).then(|| Instant::now() + Duration::from_secs(5));
                 self.pending = None;
                 if self.poll_again {
                     self.poll_again = false;
@@ -314,6 +359,9 @@ impl State {
             }
             Some(Err(mpsc::TryRecvError::Disconnected)) => {
                 self.pending = None;
+                self.pending_retry = None;
+                // A failed worker is not evidence that the hardware is asleep.
+                self.next = Instant::now() + Duration::from_secs(5);
                 false
             }
             _ => false,
@@ -345,7 +393,7 @@ impl State {
         let threshold = self.preferences.low_battery;
         let mut notices = Vec::new();
         for reading in &self.readings {
-            if !reading.connected || reading.asleep { continue }
+            if !reading.connected || reading.asleep || reading.checking { continue }
             if reading.charging || reading.full || reading.percent > threshold {
                 self.low_alerts.remove(&reading.key);
             } else if reading.percent >= 0 && reading.percent <= threshold
@@ -398,9 +446,12 @@ unsafe fn run_window(demo: bool, updated: bool) {
                 // Collapse cable/receiver aliases (ATK mouse vs Nearlink, Nova 4 paths, …)
                 // so the menu never shows two checkmarks for one peripheral at startup.
                 crate::compatible::collapse_duplicates(&mut recalled);
+                for reading in &mut recalled {
+                    reading.checking = device::retryable_receiver(reading);
+                }
                 recalled
             },
-            pending: None, next: Instant::now(), demo, preferences: Preferences::load(demo),
+            pending: None, next: Instant::now(), retry_at: None, retry_ids: Vec::new(), pending_retry: None, demo, preferences: Preferences::load(demo),
             misses: HashMap::new(), job: None, update: None,
             next_update: Instant::now() + Duration::from_secs(30),
             low_alerts: BTreeSet::new(), notified_update: None,
@@ -472,7 +523,7 @@ unsafe extern "system" fn window_proc(window: HWND, message: u32, wparam: WPARAM
                     let mut state = state.borrow_mut();
                     let state = state.as_mut().unwrap();
                     let changed = state.receive();
-                    if Instant::now() >= state.next { state.poll(); }
+                    state.poll_due();
                     if Instant::now() >= state.next_update { state.check_updates(false); }
                     let warning = if changed { state.low_battery_notice() } else { String::new() };
                     (state.visible(), state.flyout_devices(), changed, state.finished_job(), warning)

@@ -120,6 +120,8 @@ pub struct DeviceStatus {
     /// On power and fully charged.
     pub full: bool,
     pub asleep: bool,
+    /// A bounded retry is pending; the displayed level is cached, not a fresh measurement.
+    pub checking: bool,
     /// false: receiver present, device switched off.
     pub connected: bool,
     pub millivolts: i32,
@@ -147,6 +149,7 @@ impl Default for DeviceStatus {
             charging: false,
             full: false,
             asleep: false,
+            checking: false,
             connected: true,
             millivolts: 0,
             grace_sec: 0,
@@ -174,7 +177,9 @@ impl DeviceStatus {
         } else if self.charging {
             t.push_str(" ⚡");
         }
-        if self.asleep {
+        if self.checking {
+            t.push_str(&format!(" ({})", crate::i18n::tr("Loading...")));
+        } else if self.asleep {
             t.push_str(&format!(" ({})", crate::i18n::tr("asleep")));
         }
         t
@@ -210,6 +215,8 @@ impl DeviceStatus {
     pub fn charge_text(&self) -> String {
         let state = if !self.connected {
             n_("disconnected")
+        } else if self.checking {
+            n_("Loading...")
         } else if self.is_full() {
             n_("fully charged")
         } else if self.charging {
@@ -344,6 +351,36 @@ pub fn colls_of(vid: u16, pid: u16) -> Vec<HidColl> {
 /// Whether the user's ignore list contains this (vid, pid).
 pub fn is_ignored(vid: u16, pid: u16) -> bool {
     ignored_devices().contains(&(vid, pid))
+}
+
+/// The two receiver protocols with bounded fast confirmation of a lost battery reply.
+pub fn retryable_receiver(reading: &DeviceStatus) -> bool {
+    match reading.hw {
+        Some((0x3554, 0xFA09 | 0xFB40) | (0x41E4, 0x2001)) => reading.key.starts_with("aula:"),
+        Some((0x249A, 0x5C2F)) => reading.key == "ajazz:5c2f",
+        _ => false,
+    }
+}
+
+/// A recalled reading gets five short retries; a live reading gets two. Never retry
+/// absent hardware or keep polling a device already confirmed asleep.
+pub fn retry_missing_battery(previous: &DeviceStatus, missed: u8, plugged: bool) -> bool {
+    plugged && retryable_receiver(previous) && previous.connected
+        && if previous.asleep { previous.checking && missed <= 5 } else { missed <= 2 }
+}
+
+/// Retry only these already identified receivers, without probing unrelated devices
+/// or resetting their driver state. The ordinary full driver chain still handles discovery.
+pub fn poll_battery_retries(ids: &[(u16, u16)]) -> Vec<DeviceStatus> {
+    let ignored = ignored_devices();
+    let ids: Vec<_> = ids.iter().copied().filter(|id| !ignored.contains(id) && !NEVER_TOUCH.contains(id)).collect();
+    let colls = hid_collections(false).into_iter()
+        .filter(|c| ids.contains(&(c.vid, c.pid)))
+        .collect();
+    let mut ctx = PollContext { colls, ..Default::default() };
+    drivers::aula::poll_selected(&mut ctx, &ids);
+    drivers::ajazz_aj179::poll(&mut ctx);
+    ctx.out
 }
 
 /// Quick read of only the given receivers / cables (vid, pid): used to notice soon that a device
@@ -507,10 +544,11 @@ pub fn retain_missing_device(previous: DeviceStatus, missed: u8, plugged: bool) 
     }
     if plugged {
         return Some(if missed <= 1 {
-            previous
+            DeviceStatus { checking: false, ..previous }
         } else {
             DeviceStatus {
                 asleep: true,
+                checking: false,
                 connected: true,
                 charging: false,
                 ..previous
@@ -521,6 +559,7 @@ pub fn retain_missing_device(previous: DeviceStatus, missed: u8, plugged: bool) 
         charging: false,
         connected: false,
         asleep: false,
+        checking: false,
         ..previous
     })
 }
@@ -781,6 +820,30 @@ mod missing_tests {
         assert!(!kept.connected && !kept.asleep && kept.percent == 42);
         let kept_late = retain_missing_device(previous, 99, false).unwrap();
         assert!(!kept_late.connected && !kept_late.asleep && kept_late.percent == 42);
+    }
+
+    #[test]
+    fn fast_retries_are_bounded_and_only_for_known_receivers() {
+        for (key, hw) in [
+            ("aula:3554:fa09", Some((0x3554, 0xFA09))),
+            ("ajazz:5c2f", Some((0x249A, 0x5C2F))),
+        ] {
+            let live = DeviceStatus { key: key.into(), hw, percent: 80, ..Default::default() };
+            assert!(retry_missing_battery(&live, 1, true));
+            assert!(retry_missing_battery(&live, 2, true));
+            assert!(!retry_missing_battery(&live, 3, true));
+            assert!(!retry_missing_battery(&live, 1, false));
+            let recalled = DeviceStatus { asleep: true, checking: true, ..live.clone() };
+            for missed in 1..=5 { assert!(retry_missing_battery(&recalled, missed, true)); }
+            assert!(!retry_missing_battery(&recalled, 6, true));
+            let asleep = retain_missing_device(recalled.clone(), 6, true).unwrap();
+            assert!(asleep.asleep && !asleep.checking && asleep.percent == 80);
+            assert!(!retry_missing_battery(&asleep, 1, true));
+            let unplugged = retain_missing_device(recalled, 1, false).unwrap();
+            assert!(!unplugged.connected && !unplugged.checking);
+        }
+        let controller = DeviceStatus { key: "controller".into(), hw: RX, percent: 80, ..Default::default() };
+        assert!(!retry_missing_battery(&controller, 1, true));
     }
 
     #[test]
