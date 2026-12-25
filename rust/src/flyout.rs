@@ -57,6 +57,7 @@ const ICON_TEXT_GAP: i32 = 8;
 const FOOTER_ICON_LEFT: i32 = 10;
 const CORNER: i32 = 14;
 const SETTINGS_WIDTH: i32 = 280;
+const SETTINGS_ROW_COUNT: usize = 10;
 /// Minimum equal width for each Left / Right / Off place cell (logical px).
 const PLACE_CELL_W: i32 = 56;
 /// Reserved width for the "Display N" label column (before the three place cells).
@@ -788,9 +789,8 @@ fn draw_soft_edge(hdc: HDC, client: RECT) {
 }
 
 fn settings_panel_height() -> i32 {
-    // Widget/monitors/startup/light/language/low-battery + Copy report / Updates / Exit.
-    // Rows sit flush with the panel edges (no extra top/bottom pad).
-    9 * s(ACTION)
+    // Include all settings rows, including the offline toggle and Exit.
+    SETTINGS_ROW_COUNT as i32 * s(ACTION)
 }
 
 fn monitors_panel_height(monitor_count: usize) -> i32 {
@@ -2142,12 +2142,9 @@ fn paint_settings(window: HWND) {
             (SettingsItem::CheckUpdates, update_label, false, false, false, !settings.busy, false),
             (SettingsItem::Exit, tr("Exit"), false, false, false, true, false),
         ];
-        // Shared ✓ column: after the longest toggle label (+ one space), so checks line up.
-        let check_x = check_column_x(
-            memory,
-            body,
-            rows.iter().filter(|(_, _, _, expandable, is_check, ..)| !*expandable && *is_check).map(|(_, label, ..)| label.as_str()),
-        );
+        debug_assert_eq!(rows.len(), SETTINGS_ROW_COUNT);
+        // Reserve a fixed column inside the menu, regardless of label length.
+        let check_x = check_column_x(client.right);
         let cascade_right = settings.cascade_open_right;
         for (index, (item, label, checked, expandable, is_check, enabled, accent)) in rows.into_iter().enumerate() {
             if matches!(item, SettingsItem::ShowLanguage) {
@@ -2182,7 +2179,7 @@ fn paint_settings(window: HWND) {
                     COLORREF(theme().text)
                 });
                 let text_y = y + (s(ACTION) - s(13)) / 2;
-                let text = wide(&label);
+                let text = wide(&fit_name(memory, &label, client.right - 2 * s(PAD)));
                 let _ = TextOutW(memory, s(PAD), text_y, &text);
                 if accent && enabled && crate::theme::is_light() {
                     let _ = DeleteObject(accent_font.into());
@@ -2208,22 +2205,9 @@ fn paint_settings(window: HWND) {
     }
 }
 
-/// X for the ✓ column: `PAD + max(toggle label widths) + one space`.
-fn check_column_x<'a>(hdc: HDC, font: HFONT, toggle_labels: impl IntoIterator<Item = &'a str>) -> i32 {
-    unsafe {
-        let _ = SelectObject(hdc, font.into());
-        let mut max_cx = 0i32;
-        for label in toggle_labels {
-            let text = wide(label);
-            let mut size = SIZE::default();
-            let _ = GetTextExtentPoint32W(hdc, &text, &mut size);
-            max_cx = max_cx.max(size.cx);
-        }
-        let space = wide(" ");
-        let mut space_size = SIZE::default();
-        let _ = GetTextExtentPoint32W(hdc, &space, &mut space_size);
-        s(PAD) + max_cx + space_size.cx
-    }
+/// Right-aligned indicator column, independent of translation width.
+fn check_column_x(width: i32) -> i32 {
+    (width - s(PAD) - s(16)).max(s(PAD))
 }
 
 fn draw_settings_row(
@@ -2242,8 +2226,8 @@ fn draw_settings_row(
         let _ = SelectObject(hdc, font.into());
         SetTextColor(hdc, COLORREF(theme().text));
         let text_y = y + (s(ACTION) - s(13)) / 2;
-        // Label fixed at PAD; ✓ at shared check_x (max toggle label + space); chevron far-right.
-        let text = wide(label);
+        // Keep long translated text out of the indicator / chevron column.
+        let text = wide(&fit_name(hdc, label, check_x - s(PAD) - s(8)));
         let _ = TextOutW(hdc, s(PAD), text_y, &text);
         if checked {
             let mark = wide("✓");
@@ -2733,7 +2717,7 @@ fn paint_languages(window: HWND) {
         SetBkMode(memory, TRANSPARENT);
         let mut hits = Vec::new();
         let hover = LANGUAGE_HOVER.get();
-        let check_x = check_column_x(memory, body, choices.iter().map(|(_, name)| name.as_str()));
+        let check_x = check_column_x(client.right);
         for (index, (code, name)) in choices.into_iter().enumerate() {
             let y = index as i32 * s(ACTION);
             let active = code.eq_ignore_ascii_case(selected.trim())
@@ -4458,4 +4442,3 @@ pub fn refresh_if_open(
         }
     }
 }
-
