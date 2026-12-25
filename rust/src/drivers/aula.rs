@@ -139,7 +139,20 @@ fn name(c: &HidColl, vid: u16) -> String {
 }
 
 pub fn poll(ctx: &mut PollContext) {
+    poll_inner(ctx, None);
+}
+
+/// Bounded confirmation of a missed battery reply for a previously identified receiver.
+/// Do not touch unrelated receivers, and bypass its sleep cooldown for this explicit retry.
+pub fn poll_selected(ctx: &mut PollContext, ids: &[(u16, u16)]) {
+    poll_inner(ctx, Some(ids));
+}
+
+fn poll_inner(ctx: &mut PollContext, selected: Option<&[(u16, u16)]>) {
     for (vid, pid) in RECEIVERS {
+        if selected.is_some_and(|ids| !ids.contains(&(vid, pid))) {
+            continue;
+        }
         let colls = ctx.find(vid, pid, is_by_collection);
         if !ctx.colls.iter().any(|c| c.vid == vid && c.pid == pid) {
             with((vid, pid), |s| *s = State::default()); // unplugged: start over
@@ -148,7 +161,7 @@ pub fn poll(ctx: &mut PollContext) {
         if colls.is_empty() || ctx.is_claimed(vid, pid) {
             continue;
         }
-        if with((vid, pid), |s| s.next_try.is_some_and(|t| Instant::now() < t)) {
+        if selected.is_none() && with((vid, pid), |s| s.next_try.is_some_and(|t| Instant::now() < t)) {
             continue;
         }
         let found = colls.iter().find_map(|c| HidDev::open(c).and_then(|d| query(&d)).map(|v| (c, v)));
@@ -156,7 +169,8 @@ pub fn poll(ctx: &mut PollContext) {
         let Some((c, (level, charging))) = found else {
             with((vid, pid), |s| {
                 if s.answered {
-                    s.next_try = Some(now + ASLEEP_QUERY_EVERY);
+                    // The explicit retry must not push the next ordinary poll back another minute.
+                    if selected.is_none() { s.next_try = Some(now + ASLEEP_QUERY_EVERY); }
                     return;
                 }
                 s.misses += 1;
